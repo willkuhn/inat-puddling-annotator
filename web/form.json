@@ -1,5 +1,5 @@
 {
-  "version": "0.1",
+  "version": "0.2",
   "lepidoptera_taxon_id": 47157,
   "fields": [
     {
@@ -90,7 +90,7 @@
       "key": "species",
       "label": "Puddling species",
       "type": "taxa",
-      "help": "One row per taxon, at whatever rank you can reach, with the count for that taxon."
+      "help": "One row per taxon, at whatever rank you can reach, with the count for that taxon. Associated observations add their taxa here."
     },
     {
       "key": "species_count",
@@ -116,7 +116,7 @@
       "key": "associated_observations",
       "label": "Associated observations",
       "type": "observations",
-      "help": "Other iNat observations of the same puddle: paste URLs or IDs, or search nearby."
+      "help": "Other iNat observations of the same puddle: paste URLs or IDs, or search nearby. Their taxa go into Puddling species, and any that are in the sample leave the To annotate list."
     },
     {
       "key": "puddling_photos",

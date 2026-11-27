@@ -113,6 +113,7 @@ textarea { width: 100%; resize: vertical; }
 .badge.checked { background: var(--checked-soft); color: var(--checked); }
 .badge.discuss { background: var(--discuss-soft); color: var(--discuss); }
 .badge.warn { background: var(--warn-soft); color: var(--warn); }
+.badge.covered { background: var(--checked-soft); color: var(--checked); white-space: normal; }
 .chip { display: inline-block; background: var(--surface-2); border-radius: 6px; padding: 0 6px; margin: 1px 4px 1px 0; }
 .chip.small { font-size: 0.78rem; }
 

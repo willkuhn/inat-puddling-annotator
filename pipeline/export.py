@@ -31,7 +31,7 @@ OBS_COLUMNS = [
     "sources", "in_latest_snapshot", "first_snapshot", "last_snapshot",
 ]
 META_COLUMNS = [
-    "status", "needs_discussion", "annotated_by", "annotated_at", "checked_by", "checked_at", "revision",
+    "status", "covered_by", "needs_discussion", "annotated_by", "annotated_at", "checked_by", "checked_at", "revision",
     "form_version", "note_count",
 ]
 
@@ -52,8 +52,19 @@ def flatten_answer(field, value):
     return value
 
 
+def covered_by(annotations):
+    """For each observation, the observations whose annotation lists it as associated."""
+    out = {}
+    for a in annotations:
+        for other in (a.get("answers") or {}).get("associated_observations") or []:
+            if other != a["observation_id"]:
+                out.setdefault(other, []).append(a["observation_id"])
+    return {k: sorted(v) for k, v in out.items()}
+
+
 def annotation_rows(form, observations, annotations, notes, names):
     by_obs = {a["observation_id"]: a for a in annotations}
+    covers = covered_by(annotations)
     note_counts = {}
     for n in notes:
         note_counts[n["observation_id"]] = note_counts.get(n["observation_id"], 0) + 1
@@ -81,7 +92,8 @@ def annotation_rows(form, observations, annotations, notes, names):
             "in_latest_snapshot": o.get("in_latest"),
             "first_snapshot": o.get("first_snapshot"),
             "last_snapshot": o.get("last_snapshot"),
-            "status": (a or {}).get("status") or "not_started",
+            "status": (a or {}).get("status") or ("covered" if o["id"] in covers else "not_started"),
+            "covered_by": "; ".join(map(str, covers.get(o["id"], []))),
             "needs_discussion": (a or {}).get("needs_discussion"),
             "annotated_by": names.get((a or {}).get("annotated_by"), ""),
             "annotated_at": (a or {}).get("annotated_at"),
@@ -107,6 +119,7 @@ def species_rows(annotations):
                 "common_name": t.get("common_name"),
                 "is_lepidoptera": t.get("is_lepidoptera"),
                 "count": t.get("count"),
+                "from_observations": "; ".join(map(str, t.get("from_observations") or [])),
             }
 
 
@@ -158,7 +171,8 @@ def export(db, out_dir, form):
     columns = OBS_COLUMNS + META_COLUMNS + [f["key"] for f in form["fields"]]
     write_csv(out_dir / "annotations.csv", annotation_rows(form, observations, annotations, notes, names), columns)
     write_csv(out_dir / "species.csv", species_rows(annotations),
-              ["observation_id", "taxon_id", "taxon_name", "taxon_rank", "common_name", "is_lepidoptera", "count"])
+              ["observation_id", "taxon_id", "taxon_name", "taxon_rank", "common_name", "is_lepidoptera", "count",
+               "from_observations"])
     write_csv(out_dir / "associations.csv", association_rows(annotations), ["observation_id", "associated_observation_id"])
     write_csv(out_dir / "notes.csv",
               ({"id": n["id"], "observation_id": n["observation_id"], "author": names.get(n["author"], n["author"]),
@@ -170,6 +184,8 @@ def export(db, out_dir, form):
                   "old_row": named(ev["old_row"], names), "new_row": named(ev["new_row"], names)}
             fh.write(json.dumps(ev, ensure_ascii=False, sort_keys=True) + "\n")
 
+    covers = covered_by(annotations)
+    unannotated = [o["id"] for o in observations if o["id"] not in {a["observation_id"] for a in annotations}]
     stamps = [a["updated_at"] for a in annotations] + [n["created_at"] for n in notes]
     statuses = {}
     for a in annotations:
@@ -182,7 +198,8 @@ def export(db, out_dir, form):
         "counts": {
             "observations": len(observations),
             "observations_in_latest_snapshot": sum(1 for o in observations if o["in_latest"]),
-            "not_started": len(observations) - len(annotations),
+            "not_started": sum(1 for oid in unannotated if oid not in covers),
+            "covered": sum(1 for oid in unannotated if oid in covers),
             **dict(sorted(statuses.items())),
             "needs_discussion": sum(1 for a in annotations if a["needs_discussion"]),
             "history_events": len(history),

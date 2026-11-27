@@ -58,7 +58,7 @@ function fmtDate(value, withTime = false) {
 const who = (id) => (id ? names.get(id) || "someone" : "—");
 
 function loadFilters() {
-  const base = { status: "all", source: "", search: "", sort: "id" };
+  const base = { status: "not_started", source: "", search: "", sort: "id" };
   try {
     return { ...base, ...JSON.parse(sessionStorage.getItem("puddling-filters") || "{}") };
   } catch {
@@ -257,22 +257,32 @@ function go(step) {
   if (i >= 0 && next) location.hash = `#/obs/${next}`;
 }
 
+function hasNext() {
+  const i = navList.indexOf(current.id);
+  return i >= 0 && i < navList.length - 1;
+}
+
 // ---------- list ----------
 
 const STATUS_FILTERS = [
-  ["all", "All"],
-  ["not_started", "Not started"],
+  ["not_started", "To annotate"],
   ["annotated", "Annotated, not checked"],
   ["to_check", "For me to check"],
   ["checked", "Checked"],
   ["discussion", "Needs discussion"],
+  ["covered", "Covered by an associated observation"],
+  ["all", "All"],
 ];
+
+// Not annotated itself, but listed as an associated observation in another observation's annotation.
+const isCovered = (r) => !r.status && (r.covered_by || []).length > 0;
 
 function applyFilters() {
   const q = filters.search.trim().toLowerCase();
   const rows = queueRows.filter((r) => {
     switch (filters.status) {
-      case "not_started": if (r.status) return false; break;
+      case "not_started": if (r.status || isCovered(r)) return false; break;
+      case "covered": if (!isCovered(r)) return false; break;
       case "annotated": if (r.status !== "annotated") return false; break;
       case "to_check": if (r.status !== "annotated" || r.annotated_by === me.id) return false; break;
       case "checked": if (r.status !== "checked") return false; break;
@@ -291,6 +301,10 @@ function applyFilters() {
 }
 
 function statusBadge(r) {
+  if (isCovered(r)) {
+    return h("span", { class: "badge covered", title: "Listed as an associated observation in another annotation" },
+      `Covered by ${r.covered_by.join(", ")}`);
+  }
   if (!r.status) return h("span", { class: "badge" }, "Not started");
   return h("span", { class: `badge ${r.status}` }, r.status === "checked" ? "Checked" : "Annotated");
 }
@@ -309,7 +323,8 @@ function renderList() {
   const count = (fn) => queueRows.filter(fn).length;
   const summary = [
     ["Observations", queueRows.length],
-    ["Not started", count((r) => !r.status)],
+    ["To annotate", count((r) => !r.status && !isCovered(r))],
+    ["Covered by an associated observation", count(isCovered)],
     ["Annotated, not checked", count((r) => r.status === "annotated")],
     ["Checked", count((r) => r.status === "checked")],
     ["Needs discussion", count((r) => r.needs_discussion)],
@@ -418,8 +433,14 @@ function renderObservation() {
   current.actions = h("div", { class: "actions" });
   current.problemBox = h("div");
 
+  const coveredBy = queueRows.find((r) => r.id === current.id)?.covered_by || [];
   const right = h("div", { class: "obs-right" },
     current.statusLine,
+    coveredBy.length
+      ? h("div", { class: "banner info" }, "Listed as an associated observation of ",
+          coveredBy.map((id, i) => [i ? ", " : "", h("a", { href: `#/obs/${id}` }, id)]),
+          ". It needs its own annotation only if it shows a different puddle.")
+      : null,
     current.problemBox,
     h("form", { class: "annotation", onsubmit: (e) => { e.preventDefault(); save(false); } },
       form.fields.map((f) => fieldBlock(f, rec)),
@@ -624,7 +645,8 @@ function taxaField(f, rec) {
       });
       return h("div", { class: "taxon-row" },
         h("span", { class: "taxon-label" }, taxonName(t.name, t.rank), t.common_name ? h("span", { class: "muted" }, ` ${t.common_name}`) : "",
-          h("span", { class: "muted" }, ` · ${t.rank}`)),
+          h("span", { class: "muted" }, ` · ${t.rank}`),
+          t.from_observations?.length ? h("span", { class: "muted" }, ` · from ${t.from_observations.join(", ")}`) : ""),
         h("span", { class: `badge ${t.is_lepidoptera ? "" : "discuss"}` }, t.is_lepidoptera ? "Lep" : "non-Lep"),
         count,
         h("button", { type: "button", class: "link", onclick: () => { setAnswer(f.key, list().filter((_, j) => j !== i)); draw(); }, "aria-label": `Remove ${t.name}` }, "Remove"),
@@ -632,6 +654,7 @@ function taxaField(f, rec) {
     }));
     ownBtn.hidden = !rec.taxon || list().some((x) => x.taxon_id === rec.taxon.id);
   };
+  current.redrawSpecies = draw;
 
   const input = h("input", { type: "search", placeholder: "Add a taxon: start typing a name", autocomplete: "off", "aria-label": "Search taxa" });
   const results = h("ul", { class: "ac", hidden: true });
@@ -703,14 +726,61 @@ function observationsField(f, rec) {
     o?.photos?.[0] ? h("img", { src: photoUrl(o.photos[0].url, "square"), alt: "" }) : h("span"),
     o
       ? h("span", {}, o.taxon ? taxonName(o.taxon.name, o.taxon.rank) : "Unknown",
-          h("span", { class: "muted" }, ` · ${o.user?.login || ""} · ${fmtDate(o.time_observed_at || o.observed_on, !!o.time_observed_at)}${distanceText(o)}`))
+          h("span", { class: "muted" }, ` · ${o.user?.login || ""} · ${fmtDate(o.time_observed_at || o.observed_on, !!o.time_observed_at)}${distanceText(o)}`),
+          queueRows.some((r) => r.id === id) ? h("span", { class: "badge", title: "This observation is also in the sample" }, "in sample") : "")
       : h("span", { class: "muted" }, "…"),
     action,
   );
 
   const draw = () => {
     chips.replaceChildren(...list().map((id) => row(id, obsCache.get(id),
-      h("button", { type: "button", class: "link", onclick: () => { setAnswer(f.key, list().filter((x) => x !== id)); draw(); } }, "Remove"))));
+      h("button", { type: "button", class: "link", onclick: () => remove(id) }, "Remove"))));
+  };
+
+  // Each associated observation's taxon goes into Puddling species, noting where it came from.
+  // The count is left for the annotator.
+  const addSpeciesFrom = (ids) => {
+    const species = clone(current.answers.species || []);
+    const added = [];
+    for (const id of ids) {
+      const t = obsCache.get(id)?.taxon;
+      if (!t) continue;
+      const existing = species.find((s) => s.taxon_id === t.id);
+      if (existing) {
+        existing.from_observations = [...new Set([...(existing.from_observations || []), id])];
+      } else {
+        species.push({
+          taxon_id: t.id, name: t.name, rank: t.rank, common_name: t.preferred_common_name || null,
+          is_lepidoptera: isLep(t), count: null, from_observations: [id],
+        });
+        added.push(t.name);
+      }
+    }
+    setAnswer("species", species);
+    current.redrawSpecies?.();
+    return added;
+  };
+
+  const addAssociations = (ids) => {
+    setAnswer(f.key, [...list(), ...ids]);
+    const added = addSpeciesFrom(ids);
+    draw();
+    return added.length ? `Added to Puddling species: ${added.join(", ")}.` : "";
+  };
+
+  // Removing an association leaves its taxon in the species list (it may still be right),
+  // but drops the "from" link.
+  const remove = (id) => {
+    setAnswer(f.key, list().filter((x) => x !== id));
+    const species = clone(current.answers.species || []);
+    for (const s of species) {
+      if (s.from_observations) s.from_observations = s.from_observations.filter((x) => x !== id);
+      if (s.from_observations && !s.from_observations.length) delete s.from_observations;
+    }
+    setAnswer("species", species);
+    current.redrawSpecies?.();
+    note.textContent = "Association removed. Its taxon stays in Puddling species; remove it there if it no longer applies.";
+    draw();
   };
 
   const fetchMissing = async (ids) => {
@@ -729,10 +799,9 @@ function observationsField(f, rec) {
     try {
       const notFound = await fetchMissing(ids);
       const good = ids.filter((id) => !notFound.includes(id));
-      setAnswer(f.key, [...list(), ...good]);
+      const addedText = good.length ? addAssociations(good) : "";
       input.value = "";
-      note.textContent = notFound.length ? `Not found on iNaturalist: ${notFound.join(", ")}` : "";
-      draw();
+      note.textContent = [notFound.length ? `Not found on iNaturalist: ${notFound.join(", ")}.` : "", addedText].filter(Boolean).join(" ");
     } catch (err) {
       note.textContent = `Couldn't check: ${err.message}`;
     }
@@ -754,7 +823,7 @@ function observationsField(f, rec) {
         found.map((o) => row(o.id, o,
           list().includes(o.id)
             ? h("span", { class: "muted" }, "Added")
-            : h("button", { type: "button", class: "small", onclick: () => { setAnswer(f.key, [...list(), o.id]); draw(); drawNearby(); } }, "Add"))),
+            : h("button", { type: "button", class: "small", onclick: () => { note.textContent = addAssociations([o.id]); drawNearby(); } }, "Add"))),
       );
       drawNearby();
     } catch (err) {
@@ -766,7 +835,7 @@ function observationsField(f, rec) {
     [50, 100, 250].map((m) => h("option", { value: m }, `${m} m`)));
 
   draw();
-  fetchMissing(list()).then(draw).catch(() => {});
+  fetchMissing(list()).then(() => { draw(); refresh(); }).catch(() => {});
   return h("div", {}, chips,
     h("div", { class: "inline" }, input, h("button", { type: "button", class: "small", onclick: addFromInput }, "Add")),
     note,
@@ -798,7 +867,7 @@ function photosField(f, rec) {
 
 // ---------- checks, status, actions ----------
 
-function checks(a) {
+function checks(a, rec) {
   const out = [];
   const species = a.species || [];
   if (a.substrate_primary && !(a.substrate || []).includes(a.substrate_primary)) {
@@ -814,6 +883,18 @@ function checks(a) {
   const counted = species.reduce((sum, t) => sum + (t.count || 0), 0);
   if (a.individuals != null && counted > a.individuals) {
     out.push(`The species counts add up to ${counted}, more than the number of individuals (${a.individuals}).`);
+  }
+  // An associated observation should be the same puddle: same day, close by.
+  for (const id of a.associated_observations || []) {
+    const o = obsCache.get(id);
+    if (!o || !rec) continue;
+    if (o.observed_on && rec.observed_on && o.observed_on !== rec.observed_on) {
+      out.push(`Associated observation ${id} is from a different day (${fmtDate(o.observed_on)}).`);
+    }
+    const d = distanceMeters(rec, coordsOf(o));
+    if (d != null && d > 250) {
+      out.push(`Associated observation ${id} is ${d >= 1000 ? `${(d / 1000).toFixed(1)} km` : `${Math.round(d)} m`} away.`);
+    }
   }
   return out;
 }
@@ -834,7 +915,7 @@ function refresh() {
     current.dirty ? h("span", { class: "unsaved" }, "Unsaved changes") : "",
   );
 
-  const warnings = checks(current.answers);
+  const warnings = checks(current.answers, current.observation.record);
   current.warnings.replaceChildren(...warnings.map((w) => message(w, "warn")));
 
   current.problemBox.replaceChildren(current.problem
@@ -847,6 +928,11 @@ function refresh() {
   const buttons = [
     h("button", { class: "primary", disabled: busy || !current.dirty, onclick: () => save(false), title: "Ctrl+S" }, "Save"),
     h("button", { disabled: busy || !current.dirty, onclick: () => save(true), title: "Ctrl+Enter" }, "Save and next"),
+    h("button", {
+      disabled: busy || !hasNext(),
+      onclick: () => go(1),
+      title: "Go to the next observation without saving anything here",
+    }, "Skip"),
   ];
   if (ann?.status === "annotated") {
     buttons.push(h("button", {
@@ -867,7 +953,7 @@ function refresh() {
     buttons.push(h("button", { class: "link", disabled: busy, onclick: () => { current.answers = clone(ann?.answers || {}); renderObservation(); } }, "Undo changes"));
   }
   current.actions.replaceChildren(...buttons,
-    h("p", { class: "help keys" }, "Keys: Ctrl+S save · Ctrl+Enter save and next · [ and ] previous and next"));
+    h("p", { class: "help keys" }, "Skip leaves this observation as it is. Keys: Ctrl+S save · Ctrl+Enter save and next · ] skip · [ previous"));
 }
 
 async function write(fn, then) {
@@ -878,8 +964,8 @@ async function write(fn, then) {
     await fn();
     const id = current.id;
     current.dirty = false;
+    await refreshQueue(id);
     const i = navList.indexOf(id);
-    patchQueueRow(id);
     if (then === "next" && navList[i + 1]) {
       location.hash = `#/obs/${navList[i + 1]}`;
     } else {
@@ -892,6 +978,15 @@ async function write(fn, then) {
       : { text: `Not saved: ${err.message}` };
     refresh();
   }
+}
+
+// Re-read the list after a save. When working through "To annotate", drop observations that the
+// save just covered (listed as associated), so Next and Skip pass over them.
+async function refreshQueue(keepId) {
+  queueRows = await store.queue();
+  if (filters.status !== "not_started") return;
+  const covered = new Set(queueRows.filter(isCovered).map((r) => r.id));
+  navList = navList.filter((id) => id === keepId || !covered.has(id));
 }
 
 async function patchQueueRow(id) {

@@ -19,6 +19,9 @@ every step is scripted or recorded.
   undoes the check. No blind double annotation.
 - Storage: Supabase (annotations, notes, history), GitHub (code, snapshots, exports). Not one commit per save.
 - Substrate list includes "Shoes/socks" and "Other clothing" (Will's wording).
+- Associated observations add their taxa to the species list and "cover" sample observations, which
+  leave the To annotate list. Coverage is derived from saved annotations (store.js withCoverage,
+  export.covered_by), never stored separately. Skip records nothing.
 
 ## Rules
 - Never write to iNaturalist. Unauthenticated GETs only, about 1 request/second overall.

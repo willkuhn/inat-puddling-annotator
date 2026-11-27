@@ -123,8 +123,29 @@ def test_export_rows():
     names = {"u1": "Annotator One", "u2": "Annotator Two"}
     rows = list(annotation_rows(FORM, observations, annotations, notes, names))
     assert [r["status"] for r in rows] == ["checked", "not_started"]
+    assert rows[0]["covered_by"] == "" and rows[1]["covered_by"] == ""
     assert rows[0]["annotated_by"] == "Annotator One" and rows[0]["checked_by"] == "Annotator Two"
     assert rows[0]["species"] == "Papilio glaucus (4)" and rows[0]["note_count"] == 1
     assert rows[1]["in_latest_snapshot"] is False
     assert list(species_rows(annotations))[0]["count"] == 4
     assert list(association_rows(annotations)) == [{"observation_id": 7, "associated_observation_id": 99}]
+
+
+def test_associated_observations_in_sample_are_covered():
+    observations = [
+        {"id": i, "sources": ["23279=yes"], "record": trim(obs(i)), "first_snapshot": "A", "last_snapshot": "A", "in_latest": True}
+        for i in (10, 11, 12)
+    ]
+    annotations = [{
+        "observation_id": 10, "status": "annotated", "needs_discussion": False, "annotated_by": "u1",
+        "revision": 1, "form_version": "0.2",
+        "answers": {
+            "associated_observations": [11, 999],
+            "species": [{"taxon_id": 5, "name": "Papilio", "rank": "genus", "is_lepidoptera": True,
+                         "count": None, "from_observations": [11, 999]}],
+        },
+    }]
+    rows = {r["observation_id"]: r for r in annotation_rows(FORM, observations, annotations, [], {})}
+    assert rows[11]["status"] == "covered" and rows[11]["covered_by"] == "10"
+    assert rows[12]["status"] == "not_started"
+    assert list(species_rows(annotations))[0]["from_observations"] == "11; 999"

@@ -12,6 +12,19 @@ export class ConflictError extends Error {
 
 const PAGE = 1000;
 
+// covered_by: the observations whose annotation lists this one as an associated observation.
+function withCoverage(rows, links) {
+  const coveredBy = new Map();
+  for (const { observation_id: by, associated } of links) {
+    for (const id of associated || []) {
+      if (id === by) continue;
+      if (!coveredBy.has(id)) coveredBy.set(id, []);
+      coveredBy.get(id).push(by);
+    }
+  }
+  return rows.map((r) => ({ ...r, covered_by: (coveredBy.get(r.id) || []).sort((a, b) => a - b) }));
+}
+
 export class SupabaseStore {
   constructor(url, key) {
     this.demo = false;
@@ -51,14 +64,22 @@ export class SupabaseStore {
     return this.names;
   }
 
-  async queue() {
+  async #all(table, select, order) {
     const rows = [];
     for (let from = 0; ; from += PAGE) {
-      const { data, error } = await this.sb.from("queue").select("*").order("id").range(from, from + PAGE - 1);
+      const { data, error } = await this.sb.from(table).select(select).order(order).range(from, from + PAGE - 1);
       if (error) throw error;
       rows.push(...data);
       if (data.length < PAGE) return rows;
     }
+  }
+
+  async queue() {
+    const [rows, links] = await Promise.all([
+      this.#all("queue", "*", "id"),
+      this.#all("annotations", "observation_id, associated:answers->associated_observations", "observation_id"),
+    ]);
+    return withCoverage(rows, links);
   }
 
   async observation(id) {
@@ -199,6 +220,13 @@ export class DemoStore {
   async signOut() {}
 
   async queue() {
+    const links = Object.values(this.data.annotations).map((a) => ({
+      observation_id: a.observation_id, associated: a.answers?.associated_observations,
+    }));
+    return withCoverage(this.#rows(), links);
+  }
+
+  #rows() {
     return this.data.observations.map((o) => {
       const a = this.data.annotations[o.id];
       return {

@@ -1,6 +1,6 @@
 # Puddling annotation codebook
 
-**Form version 0.1 (draft).** Every saved annotation records the form version it was made with. When a
+**Form version 0.2 (draft).** Every saved annotation records the form version it was made with. When a
 definition below changes, raise the version in `web/form.json` and add a line to the change log at the end.
 
 ## What is in the sample
@@ -25,6 +25,10 @@ Tags added by anyone else are left out. Each intake run is saved as a dated snap
 - **Checked:** a second person looked at the annotation and agreed with it as it stands. You can't check
   your own annotation. Changing any value after a check undoes the check, so it must be checked again.
 - **Needs discussion:** flag it and add a note saying what is unclear. Clear the flag once you agree.
+- **Covered:** an observation in the sample that another observation's annotation lists as an associated
+  observation (same puddle). It leaves the To annotate list and needs no annotation of its own unless it
+  shows a different puddle. Removing the association puts it back. Exports give `covered_by`.
+- **Skip** moves to the next observation without recording anything; the skipped one stays To annotate.
 - Notes can't be edited or deleted. Every save is kept in the history with who, when, and the old and new
   values.
 
@@ -85,7 +89,9 @@ Tick when individuals are cut off by the frame, hidden, or too dense to count ex
 Only if the description or a comment gives a number. Leave empty otherwise.
 
 ### Puddling species
-One row per taxon, using the iNaturalist taxon lookup, at the finest rank you are confident in. Give the
+Adding an associated observation adds its current iNat taxon here automatically (marked "from" that
+observation), with the count left blank; correct the rank or remove it if the photos say otherwise.
+Otherwise, one row per taxon, using the iNaturalist taxon lookup, at the finest rank you are confident in. Give the
 count of individuals of that taxon (most in any one photo). Unidentifiable insects can go in at a coarse
 rank, such as Lepidoptera or Hymenoptera. Include the observation's own taxon if it is in the puddle.
 
@@ -116,3 +122,5 @@ Anything else.
 ## Change log
 
 - 0.1 (2026-11-27): first draft, from the field list agreed in planning.
+- 0.2 (2026-11-27): associated observations add their taxa to Puddling species and cover observations
+  in the sample (taking them out of To annotate). Species rows can carry `from_observations`.
