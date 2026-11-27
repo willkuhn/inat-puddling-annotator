@@ -1,0 +1,13 @@
+{
+  "place_id": 72645,
+  "place_name": "Great Smoky Mountains National Park",
+  "taggers": ["willkuhn", "lrussoutk"],
+  "fields": [23279, 17428, 500],
+  "comment_sweep": {
+    "taxon_id": 47158,
+    "taxon_name": "Insecta",
+    "pattern": "puddl"
+  },
+  "manual_additions": "config/manual_additions.csv",
+  "user_agent": "puddling-annotation-intake/0.1"
+}

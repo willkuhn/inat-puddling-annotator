@@ -1,0 +1,130 @@
+"""Tests for the snapshot and export logic, on made-up observations (no real iNat data)."""
+
+import csv
+import json
+from pathlib import Path
+
+from pipeline.export import annotation_rows, association_rows, flatten_answer, species_rows
+from pipeline.snapshot import Sample, comment_tags, csv_row, field_tags, read_snapshot, trim, write_snapshot
+
+FORM = json.loads((Path(__file__).resolve().parent.parent / "web" / "form.json").read_text())
+TAGGERS = {101: "tagger_a", 102: "tagger_b"}
+
+
+def obs(oid, ofvs=(), comments=(), photos=1):
+    return {
+        "id": oid,
+        "uri": f"https://www.inaturalist.org/observations/{oid}",
+        "observed_on": "2025-07-04",
+        "user": {"id": 900, "login": "observer_x", "name": "Should Not Be Kept"},
+        "taxon": {"id": 47224, "name": "Papilionoidea", "rank": "superfamily", "ancestor_ids": [1, 47157, 47224]},
+        "geojson": {"type": "Point", "coordinates": [-83.5, 35.6]},
+        "positional_accuracy": 10,
+        "ofvs": list(ofvs),
+        "comments": list(comments),
+        "photos": [{"id": i, "url": f"https://example.org/photos/{i}/square.jpg", "license_code": None} for i in range(photos)],
+        "identifications": [{"big": "x" * 100}],
+    }
+
+
+def ofv(field_id, value, user_id):
+    return {"field_id": field_id, "value": value, "user_id": user_id, "user": {"id": user_id, "login": f"u{user_id}"}}
+
+
+def comment(cid, body, user_id, hidden=False):
+    return {"id": cid, "body": body, "hidden": hidden, "created_at": "2026-11-01T00:00:00Z",
+            "user": {"id": user_id, "login": f"u{user_id}"}}
+
+
+def test_field_tags_keep_only_taggers():
+    o = obs(1, ofvs=[ofv(23279, "yes", 101), ofv(23279, "no", 555), ofv(17428, "Yes", 102)])
+    assert field_tags(o, 23279, TAGGERS) == [{"source": "field", "field_id": 23279, "value": "yes", "by": "tagger_a"}]
+    assert [t["by"] for t in field_tags(o, 17428, TAGGERS)] == ["tagger_b"]
+    assert field_tags(o, 500, TAGGERS) == []
+
+
+def test_comment_tags_match_pattern_by_taggers_only():
+    o = obs(2, comments=[
+        comment(1, "Puddling behavior", 101),
+        comment(2, "puddling!", 555),
+        comment(3, "nice photo", 102),
+        comment(4, "PUDDLING", 102, hidden=True),
+    ])
+    tags = comment_tags(o, TAGGERS, "puddl")
+    assert [(t["comment_id"], t["by"]) for t in tags] == [(1, "tagger_a")]
+
+
+def test_trim_drops_bulk_and_names():
+    t = trim(obs(3, photos=2))
+    assert "identifications" not in t
+    assert t["user"] == {"id": 900, "login": "observer_x"}
+    assert (t["latitude"], t["longitude"]) == (35.6, -83.5)
+    assert len(t["photos"]) == 2
+
+
+def test_sample_merges_tags_and_labels_sources():
+    s = Sample()
+    o = obs(4, ofvs=[ofv(23279, "maybe", 101)], comments=[comment(9, "puddling", 102)])
+    s.add(o, field_tags(o, 23279, TAGGERS))
+    s.add(o, comment_tags(o, TAGGERS, "puddl"))
+    s.add(o, comment_tags(o, TAGGERS, "puddl"))  # the same comment again is not a second tag
+    v2 = {**o, "comments": [{**o["comments"][0], "created_at": "2026-10-31T20:00:00-04:00"}]}
+    s.add(o, comment_tags(v2, TAGGERS, "puddl"))  # nor is it when the time is formatted differently
+    s.add(obs(5), [])  # no tags: not added
+    rows = list(s.rows())
+    assert [r["id"] for r in rows] == [4]
+    assert rows[0]["sources"] == ["23279=maybe", "comment"]
+    assert len(rows[0]["tags"]) == 2
+    assert s.counts_by_source() == {"23279=maybe": 1, "comment": 1}
+
+
+def test_snapshot_round_trip(tmp_path):
+    s = Sample()
+    o = obs(6, ofvs=[ofv(23279, "yes", 101), ofv(500, "mud", 102)])
+    s.add(o, field_tags(o, 23279, TAGGERS) + field_tags(o, 500, TAGGERS))
+    write_snapshot(tmp_path / "snap", s, {"snapshot_id": "X"}, [23279, 17428, 500])
+    manifest, rows = read_snapshot(tmp_path / "snap")
+    assert manifest == {"snapshot_id": "X"}
+    assert rows[0]["sources"] == ["23279=yes", "500=mud"]
+    with open(tmp_path / "snap" / "observations.csv", newline="") as fh:
+        row = next(csv.DictReader(fh))
+    assert row["field_23279"] == "yes" and row["field_500"] == "mud" and row["field_17428"] == ""
+    assert row["photo_licenses"] == "all-rights-reserved"
+    assert csv_row(rows[0], [23279])["sources"] == "23279=yes;500=mud"
+
+
+def field(key):
+    return next(f for f in FORM["fields"] if f["key"] == key)
+
+
+def test_flatten_answers():
+    assert flatten_answer(field("substrate"), ["gravel", "mud"]) == "gravel; mud"
+    assert flatten_answer(field("individuals_minimum"), True) == "true"
+    assert flatten_answer(field("species"), [{"name": "Papilio", "count": 3}, {"name": "Apis mellifera"}]) == "Papilio (3); Apis mellifera"
+    assert flatten_answer(field("associated_observations"), [11, 12]) == "11; 12"
+    assert flatten_answer(field("remarks"), None) == ""
+
+
+def test_export_rows():
+    observations = [
+        {"id": 7, "sources": ["23279=yes"], "record": trim(obs(7)), "first_snapshot": "A", "last_snapshot": "B", "in_latest": True},
+        {"id": 8, "sources": ["comment"], "record": trim(obs(8)), "first_snapshot": "A", "last_snapshot": "A", "in_latest": False},
+    ]
+    annotations = [{
+        "observation_id": 7, "status": "checked", "needs_discussion": False, "annotated_by": "u1", "checked_by": "u2",
+        "annotated_at": "t1", "checked_at": "t2", "revision": 3, "form_version": "0.1",
+        "answers": {
+            "puddling": "yes", "substrate": ["gravel"],
+            "species": [{"taxon_id": 1, "name": "Papilio glaucus", "rank": "species", "is_lepidoptera": True, "count": 4}],
+            "associated_observations": [99],
+        },
+    }]
+    notes = [{"id": 1, "observation_id": 7, "author": "u1", "created_at": "t", "body": "hm"}]
+    names = {"u1": "Annotator One", "u2": "Annotator Two"}
+    rows = list(annotation_rows(FORM, observations, annotations, notes, names))
+    assert [r["status"] for r in rows] == ["checked", "not_started"]
+    assert rows[0]["annotated_by"] == "Annotator One" and rows[0]["checked_by"] == "Annotator Two"
+    assert rows[0]["species"] == "Papilio glaucus (4)" and rows[0]["note_count"] == 1
+    assert rows[1]["in_latest_snapshot"] is False
+    assert list(species_rows(annotations))[0]["count"] == 4
+    assert list(association_rows(annotations)) == [{"observation_id": 7, "associated_observation_id": 99}]

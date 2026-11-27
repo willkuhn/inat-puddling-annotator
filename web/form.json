@@ -1,0 +1,143 @@
+{
+  "version": "0.1",
+  "lepidoptera_taxon_id": 47157,
+  "fields": [
+    {
+      "key": "puddling",
+      "label": "Puddling?",
+      "type": "choice",
+      "options": [
+        {"value": "yes", "label": "Yes"},
+        {"value": "no", "label": "No"},
+        {"value": "maybe", "label": "Maybe"}
+      ],
+      "help": "Your verdict after a close look. The sweep tag is shown with the observation."
+    },
+    {
+      "key": "substrate",
+      "label": "Puddling substrate",
+      "type": "multi",
+      "options": [
+        {"value": "gravel", "label": "Gravel"},
+        {"value": "dung", "label": "Dung"},
+        {"value": "soil", "label": "Soil"},
+        {"value": "sand", "label": "Sand"},
+        {"value": "carcass", "label": "Carcass"},
+        {"value": "mud", "label": "Mud"},
+        {"value": "shoes_socks", "label": "Shoes/socks"},
+        {"value": "other_clothing", "label": "Other clothing"},
+        {"value": "green_vegetation", "label": "Green vegetation"},
+        {"value": "wood", "label": "Wood"},
+        {"value": "human_body", "label": "Human body (hair, skin, etc.)"},
+        {"value": "rock", "label": "Rock (bare)"},
+        {"value": "pavement", "label": "Pavement/road"},
+        {"value": "other", "label": "Other"},
+        {"value": "cant_tell", "label": "Can't tell"}
+      ],
+      "help": "Tick every substrate the insects are on."
+    },
+    {
+      "key": "substrate_primary",
+      "label": "Main substrate",
+      "type": "choice",
+      "options_from": "substrate",
+      "help": "The one most of the insects are on."
+    },
+    {
+      "key": "substrate_wet",
+      "label": "Does the substrate look wet?",
+      "type": "choice",
+      "options": [
+        {"value": "yes", "label": "Yes"},
+        {"value": "no", "label": "No"},
+        {"value": "cant_tell", "label": "Can't tell"}
+      ]
+    },
+    {
+      "key": "proboscis_extended",
+      "label": "Proboscis extended?",
+      "type": "choice",
+      "options": [
+        {"value": "yes", "label": "Yes"},
+        {"value": "no", "label": "No"},
+        {"value": "cant_tell", "label": "Can't tell"}
+      ],
+      "help": "Yes if any individual's proboscis touches or reaches toward the substrate."
+    },
+    {
+      "key": "substrate_remarks",
+      "label": "Substrate remarks",
+      "type": "text"
+    },
+    {
+      "key": "individuals",
+      "label": "Number of individuals",
+      "type": "integer",
+      "help": "The most visible in any one photo."
+    },
+    {
+      "key": "individuals_minimum",
+      "label": "Count is a minimum (some out of frame or hidden)",
+      "type": "boolean"
+    },
+    {
+      "key": "individuals_reported",
+      "label": "Count reported by the observer",
+      "type": "integer",
+      "help": "Only if the description or a comment gives one."
+    },
+    {
+      "key": "species",
+      "label": "Puddling species",
+      "type": "taxa",
+      "help": "One row per taxon, at whatever rank you can reach, with the count for that taxon."
+    },
+    {
+      "key": "species_count",
+      "label": "Number of species in puddle",
+      "type": "integer"
+    },
+    {
+      "key": "non_lep_present",
+      "label": "Non-Lepidoptera present?",
+      "type": "choice",
+      "options": [
+        {"value": "yes", "label": "Yes"},
+        {"value": "no", "label": "No"},
+        {"value": "cant_tell", "label": "Can't tell"}
+      ]
+    },
+    {
+      "key": "non_lep_remarks",
+      "label": "Non-Lep remarks",
+      "type": "text"
+    },
+    {
+      "key": "associated_observations",
+      "label": "Associated observations",
+      "type": "observations",
+      "help": "Other iNat observations of the same puddle: paste URLs or IDs, or search nearby."
+    },
+    {
+      "key": "puddling_photos",
+      "label": "Photos showing puddling",
+      "type": "photos",
+      "help": "Tick the photos the annotation is based on."
+    },
+    {
+      "key": "confidence",
+      "label": "Confidence in this annotation",
+      "type": "choice",
+      "options": [
+        {"value": "high", "label": "High"},
+        {"value": "medium", "label": "Medium"},
+        {"value": "low", "label": "Low"}
+      ]
+    },
+    {
+      "key": "remarks",
+      "label": "Remarks",
+      "type": "text"
+    }
+  ]
+}

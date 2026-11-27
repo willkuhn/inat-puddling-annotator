@@ -1,0 +1,42 @@
+name: Export annotations
+
+# Twice a week: saves the annotations to exports/latest/ and commits them if anything changed.
+# The runs also count as database activity, which keeps a free Supabase project from pausing.
+on:
+  schedule:
+    - cron: "23 9 * * 1,4"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: export
+  cancel-in-progress: false
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Export
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: python -m pipeline.export --out exports/latest
+      - name: Commit if changed
+        run: |
+          git add exports/latest
+          if git diff --cached --quiet; then
+            echo "No changes since the last export."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Export annotations $(date -u +%Y-%m-%d)"
+          git push

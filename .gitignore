@@ -1,0 +1,26 @@
+# Secrets: the Supabase secret key lives here, never in the repo.
+.env
+.env.*
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+
+# Editors and OS
+.DS_Store
+.vscode/
+.idea/
+
+# Claude Code local settings
+.claude/settings.local.json
+
+# Node (schema test dependency)
+node_modules/
+package-lock.json
+
+# R session files
+.Rhistory
+.RData
+.Rproj.user/
