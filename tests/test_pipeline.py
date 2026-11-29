@@ -4,7 +4,7 @@ import csv
 import json
 from pathlib import Path
 
-from pipeline.export import annotation_rows, association_rows, flatten_answer, species_rows
+from pipeline.export import annotation_rows, association_rows, export, flatten_answer, species_rows
 from pipeline.snapshot import Sample, comment_tags, csv_row, field_tags, read_snapshot, trim, write_snapshot
 
 FORM = json.loads((Path(__file__).resolve().parent.parent / "web" / "form.json").read_text())
@@ -167,3 +167,33 @@ def test_find_user_matches_email_ignoring_case():
     users = [{"id": "a", "email": "first@example.org"}, {"id": "b", "email": "Second@Example.org"}, {"id": "c"}]
     assert find_user(users, " second@example.ORG ")["id"] == "b"
     assert find_user(users, "nobody@example.org") is None
+
+
+class FakeDB:
+    """Stands in for the Supabase client: select_all returns canned rows per table."""
+
+    def __init__(self, tables):
+        self.tables = tables
+
+    def select_all(self, table, **_):
+        return self.tables.get(table, [])
+
+
+def test_export_leaves_notes_and_history_out_unless_internal(tmp_path):
+    db = FakeDB({
+        "annotators": [{"user_id": "u1", "display_name": "Annotator One"}],
+        "observations": [{"id": 7, "sources": ["23279=yes"], "record": trim(obs(7)), "first_snapshot": "A",
+                          "last_snapshot": "A", "in_latest": True}],
+        "annotations": [{"observation_id": 7, "status": "annotated", "needs_discussion": False, "annotated_by": "u1",
+                         "checked_by": None, "annotated_at": "t1", "checked_at": None, "revision": 1,
+                         "form_version": "0.6", "updated_at": "t1", "answers": {"puddling": "yes"}}],
+        "annotation_history": [{"id": 1, "observation_id": 7, "changed_by": "u1", "old_row": None,
+                                "new_row": {"annotated_by": "u1"}}],
+        "notes": [{"id": 1, "observation_id": 7, "author": "u1", "created_at": "t2", "body": "a private note"}],
+        "snapshots": [{"id": "A", "retrieved_at": "t0"}],
+    })
+    export(db, tmp_path / "public", FORM)
+    assert sorted(p.name for p in (tmp_path / "public").iterdir()) == [
+        "annotations.csv", "associations.csv", "manifest.json", "species.csv"]
+    export(db, tmp_path / "internal", FORM, internal=True)
+    assert {"notes.csv", "history.jsonl"} <= {p.name for p in (tmp_path / "internal").iterdir()}

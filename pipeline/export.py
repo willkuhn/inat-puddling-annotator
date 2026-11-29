@@ -2,15 +2,19 @@
 
     python -m pipeline.export                       # writes exports/latest/
     python -m pipeline.export --out exports/2027-03-01
+    python -m pipeline.export --internal --out exports/internal   # also notes and edit history
 
 Output is deterministic (sorted, no export timestamp), so re-running with no new edits changes nothing.
 Files:
   annotations.csv    one row per observation in the sample, annotated or not
   species.csv        one row per taxon (or unidentified label) listed in a puddle
   associations.csv   one row per associated observation
+  manifest.json      counts, form version, snapshots, data as of
+With --internal, also:
   history.jsonl      every saved change, with who and when
   notes.csv          the discussion notes
-  manifest.json      counts, form version, snapshots, data as of
+These two are the annotators' working record, not part of the dataset. The repo is public, so they're
+git-ignored; keep them local.
 """
 
 import argparse
@@ -162,7 +166,7 @@ def code_commit():
         return None
 
 
-def export(db, out_dir, form):
+def export(db, out_dir, form, internal=False):
     names = {a["user_id"]: a["display_name"] for a in db.select_all("annotators", order="user_id")}
     observations = db.select_all("observations", select="id,sources,record,first_snapshot,last_snapshot,in_latest")
     annotations = db.select_all("annotations", order="observation_id")
@@ -177,15 +181,16 @@ def export(db, out_dir, form):
               ["observation_id", "taxon_id", "taxon_name", "taxon_rank", "common_name", "is_lepidoptera", "count",
                "free_text", "from_observations"])
     write_csv(out_dir / "associations.csv", association_rows(annotations), ["observation_id", "associated_observation_id"])
-    write_csv(out_dir / "notes.csv",
-              ({"id": n["id"], "observation_id": n["observation_id"], "author": names.get(n["author"], n["author"]),
-                "created_at": n["created_at"], "body": n["body"]} for n in notes),
-              ["id", "observation_id", "author", "created_at", "body"])
-    with open(out_dir / "history.jsonl", "w", encoding="utf-8") as fh:
-        for ev in history:
-            ev = {**ev, "changed_by": names.get(ev["changed_by"], ev["changed_by"]),
-                  "old_row": named(ev["old_row"], names), "new_row": named(ev["new_row"], names)}
-            fh.write(json.dumps(ev, ensure_ascii=False, sort_keys=True) + "\n")
+    if internal:
+        write_csv(out_dir / "notes.csv",
+                  ({"id": n["id"], "observation_id": n["observation_id"], "author": names.get(n["author"], n["author"]),
+                    "created_at": n["created_at"], "body": n["body"]} for n in notes),
+                  ["id", "observation_id", "author", "created_at", "body"])
+        with open(out_dir / "history.jsonl", "w", encoding="utf-8") as fh:
+            for ev in history:
+                ev = {**ev, "changed_by": names.get(ev["changed_by"], ev["changed_by"]),
+                      "old_row": named(ev["old_row"], names), "new_row": named(ev["new_row"], names)}
+                fh.write(json.dumps(ev, ensure_ascii=False, sort_keys=True) + "\n")
 
     covers = covered_by(annotations)
     unannotated = [o["id"] for o in observations if o["id"] not in {a["observation_id"] for a in annotations}]
@@ -218,9 +223,11 @@ def export(db, out_dir, form):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--out", default="exports/latest")
+    parser.add_argument("--internal", action="store_true",
+                        help="also write notes.csv and history.jsonl (git-ignored; keep them local)")
     args = parser.parse_args(argv)
     form = json.loads(FORM.read_text(encoding="utf-8"))
-    manifest = export(Supabase(), ROOT / args.out, form)
+    manifest = export(Supabase(), ROOT / args.out, form, internal=args.internal)
     print(json.dumps(manifest["counts"]), file=sys.stderr)
 
 

@@ -24,3 +24,12 @@ package-lock.json
 .Rhistory
 .RData
 .Rproj.user/
+
+# Kept out of the public repo:
+# - full snapshot records hold observers' own descriptions and comments (the CSV and manifest are committed)
+snapshots/*/observations.jsonl
+# - the annotators' discussion notes and edit history (pipeline.export --internal)
+exports/**/notes.csv
+exports/**/history.jsonl
+# - logs of the hand-run iNat write scripts
+logs/

@@ -31,7 +31,8 @@ every step is scripted or recorded.
   Setting were dropped; old answers keep those values in the database, but they aren't shown or exported.
   Associated observations' photos still show in the viewer.
 - Sign-in (2026-11-28): email plus a one-time code (Supabase OTP). The email carries only the code, no
-  link (2026-11-29): Laura's university mail scanner opened the link before delivery, which used up the code.
+  link (2026-11-29): an annotator's university mail scanner opened the link before delivery, which used up
+  the code.
   Will adds annotators by email with `pipeline/annotators.py`; signups stay off. Email-only access without
   a code was rejected (anyone knowing an address could act as that person). Sign-in through iNaturalist
   was put off: it needs iNat app-owner approval and a server function, and iNat tokens carry write access.
@@ -41,8 +42,14 @@ every step is scripted or recorded.
   The one exception is `scripts/add_to_project.py` (adds field-23279 observations to the Puddling behavior
   project, 318803), which Will runs by hand with his own API token, kept in memory only.
 - Never commit the Supabase secret key or `.env`. The publishable key in `web/config.js` is fine.
-- Snapshots of public iNat records may be committed; photos may not (link to iNat's copies).
+- The repo is meant to be public (prepared 2026-11-29). Commit only a snapshot's `manifest.json` and
+  `observations.csv`; `observations.jsonl` holds observers' descriptions and comments and stays local
+  (git-ignored). Photos are never committed (link to iNat's copies); screenshots in `docs/` show only
+  Will's own photos.
+- Exports in git are the dataset only: notes and edit history need `export --internal` and are git-ignored.
+  `logs/` is git-ignored too.
 - Don't add observers' real names to snapshots; logins are enough. Photo attribution strings stay (credit).
+- Commits use Will's GitHub noreply address (repo-local `user.email`), not a personal one.
 - Test fixtures are made up, not copied from real observations.
 - Who annotated/checked comes from the database trigger, never from the page. Keep `DemoStore` in step
   with the trigger in `schema.sql`.

@@ -4,7 +4,8 @@
     python -m pipeline.intake --no-comment-sweep
 
 Reads only public data with unauthenticated GETs, about one request per second. Writes
-snapshots/<snapshot id>/ with observations.jsonl, observations.csv and manifest.json.
+snapshots/<snapshot id>/ with observations.jsonl, observations.csv and manifest.json. Commit the CSV and
+manifest; observations.jsonl (full records, with observers' descriptions and comments) is git-ignored.
 """
 
 import argparse
