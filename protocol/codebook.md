@@ -1,6 +1,6 @@
 # Puddling annotation codebook
 
-**Form version 0.5 (draft).** Every saved annotation records the form version it was made with. When a
+**Form version 0.6 (draft).** Every saved annotation records the form version it was made with. When a
 definition below changes, raise the version in `web/form.json` and add a line to the change log at the end.
 
 ## What is in the sample
@@ -113,10 +113,11 @@ substrate is not visible or not identifiable, and **other** with a description i
 | Group | Value | Use for |
 |---|---|---|
 | Ground | Soil | Bare earth, dry or damp, not mud |
+| | Clay | Exposed clay, wet or dry: smooth and dense, often red, orange, yellow or gray. Tick Mud too if it's saturated and soft |
 | | Mud | Saturated, soft soil. Damp but firm soil is Soil, with wet = Yes |
 | | Sand | Sand, including stream-side sand bars |
 | | Gravel | Loose stones, mostly pea-sized to fist-sized |
-| | Rock (bare) | Bedrock or large stones, not gravel |
+| | Bare rock | Bedrock or large stones, not gravel |
 | | Leaf litter | Dead leaves on the ground |
 | | Ash or charcoal | Fire rings, burned wood, burned ground |
 | Organic | Dung | Feces of any animal |
@@ -180,3 +181,5 @@ comments are shown beside the photos).
   `puddling_photos` and `setting` values in the database, but they are no longer shown or exported.
   Associated observations' photos are still shown with this observation's. Annotations saved as Maybe
   need no check.
+- 0.6 (2026-11-29): substrate Clay added. "Rock (bare)" relabeled Bare rock (same meaning; value still
+  `rock`).

@@ -1,5 +1,5 @@
 {
-  "version": "0.5",
+  "version": "0.6",
   "lepidoptera_taxon_id": 47157,
   "fields": [
     {
@@ -74,10 +74,11 @@
       "primary_key": "substrate_primary",
       "options": [
         {"value": "soil", "label": "Soil", "group": "Ground"},
+        {"value": "clay", "label": "Clay", "group": "Ground"},
         {"value": "mud", "label": "Mud", "group": "Ground"},
         {"value": "sand", "label": "Sand", "group": "Ground"},
         {"value": "gravel", "label": "Gravel", "group": "Ground"},
-        {"value": "rock", "label": "Rock (bare)", "group": "Ground"},
+        {"value": "rock", "label": "Bare rock", "group": "Ground"},
         {"value": "leaf_litter", "label": "Leaf litter", "group": "Ground"},
         {"value": "ash", "label": "Ash or charcoal", "group": "Ground"},
         {"value": "dung", "label": "Dung", "group": "Organic"},
