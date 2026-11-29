@@ -146,7 +146,8 @@
       "section": "Behavior and photos",
       "label": "Photos showing puddling",
       "type": "photos",
-      "help": "Which photos show puddling behavior?"
+      "help": "Which photos show puddling behavior?",
+      "auto": "Checked automatically when there's only one photo, unless you answer No to the puddling question below."
     },
     {
       "key": "remarks",

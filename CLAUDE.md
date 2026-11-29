@@ -25,7 +25,8 @@ every step is scripted or recorded.
 - Form 0.3 (2026-11-28): some fields fill themselves in (form.json "auto" says how; app.js `AUTO_RULES`
   does it). Ones the annotator sets by hand are listed in `answers.set_by_annotator` and keep their value.
   Unidentified species rows have `free_text: true` and no taxon ID. Puddling? is last on the form.
-- Sign-in (2026-11-28): email plus a one-time code (Supabase OTP; the link in the email also works).
+- Sign-in (2026-11-28): email plus a one-time code (Supabase OTP). The email carries only the code, no
+  link (2026-11-29): Laura's university mail scanner opened the link before delivery, which used up the code.
   Will adds annotators by email with `pipeline/annotators.py`; signups stay off. Email-only access without
   a code was rejected (anyone knowing an address could act as that person). Sign-in through iNaturalist
   was put off: it needs iNat app-owner approval and a server function, and iNat tokens carry write access.

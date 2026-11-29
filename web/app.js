@@ -142,8 +142,23 @@ const AUTO_RULES = {
   },
   substrate_primary: (a) => ((a.substrate || []).length === 1 ? a.substrate[0] : null),
   puddling: (a) => ((a.substrate || []).length || (a.species || []).length || a.proboscis_extended === "yes" ? "yes" : null),
+  // Only on observations with one photo (AUTO_ONLY_IF): that photo, unless the verdict is No.
+  puddling_photos: (a) => (a.puddling === "no" ? null : [1]),
 };
+
+// Rules that apply only to some observations.
+const AUTO_ONLY_IF = {
+  puddling_photos: (rec) => (rec.photos || []).length === 1,
+};
+
+// The rules in force on this observation, set when it opens.
 let autoRules = {};
+
+function rulesFor(rec) {
+  return Object.fromEntries(form.fields
+    .filter((f) => f.auto && AUTO_RULES[f.key] && (AUTO_ONLY_IF[f.key]?.(rec) ?? true))
+    .map((f) => [f.key, AUTO_RULES[f.key]]));
+}
 
 const isManual = (key) => (current.answers.set_by_annotator || []).includes(key);
 
@@ -155,13 +170,15 @@ function markManual(key, on) {
   else delete current.answers.set_by_annotator;
 }
 
-function applyAuto() {
+function applyAuto(a = current.answers) {
+  const manual = a.set_by_annotator || [];
   for (const [key, rule] of Object.entries(autoRules)) {
-    if (isManual(key)) continue;
-    const v = rule(current.answers);
-    if (v == null) delete current.answers[key];
-    else current.answers[key] = v;
+    if (manual.includes(key)) continue;
+    const v = rule(a);
+    if (v == null) delete a[key];
+    else a[key] = v;
   }
+  return a;
 }
 
 function autoDetail(key) {
@@ -219,7 +236,6 @@ async function start() {
   } catch (err) {
     return showError(err);
   }
-  autoRules = Object.fromEntries(form.fields.filter((f) => f.auto && AUTO_RULES[f.key]).map((f) => [f.key, AUTO_RULES[f.key]]));
   const hashParams = new URLSearchParams(location.hash.replace(/^#\/?/, ""));
   const authError = hashParams.get("error_description");
   const isDemo = new URLSearchParams(location.search).has("demo");
@@ -322,7 +338,7 @@ function showCodeEntry(address) {
   app.replaceChildren(
     h("form", { class: "card narrow", onsubmit: submit },
       h("h1", {}, "Enter your code"),
-      h("p", {}, "We emailed a sign-in code to ", h("strong", {}, address), ". It can take a minute to arrive; check your spam folder if it doesn't."),
+      h("p", {}, "We emailed a sign-in code to ", h("strong", {}, address), ". It can take a few minutes to arrive; check your spam folder if it doesn't. If you ask for another code, use the newest email."),
       h("label", { class: "stack" }, "Code", code),
       button,
       status,
@@ -553,6 +569,7 @@ async function showObservation(id, keepPhoto = false) {
     photoIndex,
     problem: null,
   };
+  autoRules = rulesFor(data.observation.record);
   applyAuto();
   const t = data.observation.record.taxon;
   document.title = `${id}${t ? ` · ${t.name}` : ""} · Puddling annotator`;
@@ -1129,21 +1146,38 @@ function observationsField(f, rec) {
 function photosField(f, rec) {
   const n = (rec.photos || []).length;
   if (!n) return h("p", { class: "help" }, "No photos.");
+  const all = Array.from({ length: n }, (_, i) => i + 1);
   const chosen = () => new Set(current.answers[f.key] || []);
-  return h("div", { class: "checks" }, Array.from({ length: n }, (_, i) => {
-    const box = h("input", { type: "checkbox", checked: chosen().has(i + 1) });
+  const boxes = all.map((num) => {
+    const box = h("input", { type: "checkbox" });
     box.addEventListener("change", () => {
       const set = chosen();
-      if (box.checked) set.add(i + 1);
-      else set.delete(i + 1);
-      setAnswer(f.key, [...set].sort((a, b) => a - b));
-      current.drawViewer();
+      if (box.checked) set.add(num);
+      else set.delete(num);
+      setAnswer(f.key, all.filter((x) => set.has(x)));
+      draw();
     });
-    return h("label", {
+    return box;
+  });
+  const toggleAll = h("button", {
+    type: "button",
+    class: "link",
+    onclick: () => { setAnswer(f.key, chosen().size === n ? undefined : all); draw(); },
+  });
+  const sync = () => {
+    const set = chosen();
+    boxes.forEach((box, i) => { box.checked = set.has(all[i]); });
+    toggleAll.textContent = set.size === n ? "Clear all" : "Select all";
+  };
+  const draw = () => { sync(); current.drawViewer(); };
+  current.redraw[f.key] = draw;
+  sync();
+  return h("div", { class: "checks" },
+    boxes.map((box, i) => h("label", {
       class: "check-chip",
       onmouseenter: () => { current.photoIndex = i; current.drawViewer(); },
-    }, box, `Photo ${i + 1}`);
-  }));
+    }, box, `Photo ${i + 1}`)),
+    n > 1 ? toggleAll : null);
 }
 
 // ---------- checks, status, actions ----------
@@ -1189,7 +1223,9 @@ function checks(a, rec) {
 function refresh() {
   if (!current?.actions) return;
   const ann = current.annotation;
-  current.dirty = !sameAnswers(current.answers, ann?.answers || {});
+  // What the form fills in by itself isn't an unsaved change: opening a one-photo observation ticks its
+  // photo, but leaves nothing to save. It's saved along with the annotator's first answer.
+  current.dirty = !sameAnswers(current.answers, applyAuto(clone(ann?.answers || {})));
 
   current.statusLine.replaceChildren(
     !ann ? h("span", { class: "badge" }, "Not started")

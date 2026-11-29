@@ -146,7 +146,9 @@ warns when Other is ticked and this is empty).
 **Can't tell** when no mouthparts are visible clearly enough to judge.
 
 #### Photos showing puddling
-The photo numbers (in the observation's order) that the annotation is based on.
+The photo numbers (in the observation's order) that the annotation is based on. *Filled in:* photo 1
+when the observation has only one photo, unless Puddling? is No. With several photos, "Select all"
+ticks them all.
 
 ### Wrap-up
 
@@ -179,3 +181,5 @@ in Puddling species, or Proboscis or tongue extended is Yes. Otherwise choose No
   extended, meaning touching the substrate (no longer "or reaching toward"). Puddling? is now labeled
   "Does this observation depict puddling behavior?". Help text rewritten by Will.
   "Count reported by the observer" removed (use Remarks). Annotations made with 0.1 and 0.2 were cleared.
+  - 2026-11-29, still 0.3 (no definition changed): Photos showing puddling fills in photo 1 when there's
+    only one photo. The 3 one-photo annotations saved before this already had photo 1.

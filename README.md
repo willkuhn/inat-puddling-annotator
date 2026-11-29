@@ -36,12 +36,15 @@ The form's fields are defined in `web/form.json` and explained in `protocol/code
 1. Create a free account and a new project at [supabase.com](https://supabase.com).
 2. **SQL Editor:** paste all of `supabase/schema.sql` and run it.
 3. **Authentication → Sign In / Providers:** keep Email on, and turn off "Allow new users to sign up".
-   **Authentication → Emails → Magic Link:** put the code in the email, so people can sign in by typing
-   it (the link keeps working too). For example, subject "Your puddling annotator sign-in code", body:
+   **Authentication → Emails → Magic Link:** replace the template so the email holds only the code, with
+   no link. Subject "Your puddling annotator sign-in code", body:
    ```html
    <p>Your sign-in code for the puddling annotator: <strong>{{ .Token }}</strong></p>
-   <p>Or open <a href="{{ .ConfirmationURL }}">this link</a> in the browser where you asked for the code.</p>
+   <p>Type it on the page where you asked for it. If you asked more than once, use the newest email.</p>
    ```
+   Leave `{{ .ConfirmationURL }}` out. University mail systems open links in incoming mail to scan them,
+   and that signs in with the link, which uses up the code too: by the time the email arrives, both say
+   "expired". A code on its own can't be used up that way.
 4. **Authentication → URL Configuration:** set the Site URL to the page's address
    (`https://willkuhn.github.io/inat-puddling-annotator/`), and add it plus `http://localhost:8797/`
    under Redirect URLs.
