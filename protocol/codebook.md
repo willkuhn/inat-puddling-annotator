@@ -1,6 +1,6 @@
 # Puddling annotation codebook
 
-**Form version 0.3 (draft).** Every saved annotation records the form version it was made with. When a
+**Form version 0.4 (draft).** Every saved annotation records the form version it was made with. When a
 definition below changes, raise the version in `web/form.json` and add a line to the change log at the end.
 
 ## What is in the sample
@@ -49,8 +49,9 @@ answers change, and is listed in the export's `set_by_annotator` column. Each ru
 Other iNaturalist observations of the same puddle at the same time, by anyone. The page can search for
 observations on the same date within 50, 100 or 250 m (GPS error is often larger than 50 m); add only
 those that show the same puddle. Each one's current iNat taxon goes into Puddling species (marked "from"
-that observation), and any that are in the sample are covered (see Workflow rules). The page warns when
-one is from a different day or more than 250 m away.
+that observation), its photos are added after this observation's photos (see Photos showing puddling),
+and any that are in the sample are covered (see Workflow rules). The page warns when one is from a
+different day or more than 250 m away.
 
 ### Insects
 
@@ -146,9 +147,11 @@ warns when Other is ticked and this is empty).
 **Can't tell** when no mouthparts are visible clearly enough to judge.
 
 #### Photos showing puddling
-The photo numbers (in the observation's order) that the annotation is based on. *Filled in:* photo 1
-when the observation has only one photo, unless Puddling? is No. With several photos, "Select all"
-ticks them all.
+The photos that the annotation is based on, from this observation and its associated observations.
+This observation's photos are stored as their numbers (1, 2, … in the observation's order); an associated
+observation's as `id:n` (photo n of observation id), e.g. `1; 3; 416190079:2`. Removing an associated
+observation unticks its photos. *Filled in:* photo 1 when this observation has only one photo, unless
+Puddling? is No. "Select all" ticks every photo shown.
 
 ### Wrap-up
 
@@ -183,3 +186,6 @@ in Puddling species, or Proboscis or tongue extended is Yes. Otherwise choose No
   "Count reported by the observer" removed (use Remarks). Annotations made with 0.1 and 0.2 were cleared.
   - 2026-11-29, still 0.3 (no definition changed): Photos showing puddling fills in photo 1 when there's
     only one photo. The 3 one-photo annotations saved before this already had photo 1.
+- 0.4 (2026-11-29): associated observations' photos join the photo set, and Photos showing puddling can
+  list them (`id:n`). Annotations made with 0.3 that have associated observations could only tick this
+  observation's photos.

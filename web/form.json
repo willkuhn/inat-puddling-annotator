@@ -1,5 +1,5 @@
 {
-  "version": "0.3",
+  "version": "0.4",
   "lepidoptera_taxon_id": 47157,
   "fields": [
     {
@@ -7,7 +7,7 @@
       "section": "Same puddle",
       "label": "Associated observations",
       "type": "observations",
-      "help": "Other iNat observations of the same puddle at the same time: paste URLs or IDs, or search nearby. Taxa from associated observations will go into the species table below."
+      "help": "Other iNat observations of the same puddle at the same time: paste URLs or IDs, or search nearby. Taxa from associated observations will go into the species table below, and their photos join this observation's photos."
     },
     {
       "key": "species",
@@ -147,7 +147,7 @@
       "label": "Photos showing puddling",
       "type": "photos",
       "help": "Which photos show puddling behavior?",
-      "auto": "Checked automatically when there's only one photo, unless you answer No to the puddling question below."
+      "auto": "Checked automatically when this observation has only one photo, unless you answer No to the puddling question below."
     },
     {
       "key": "remarks",

@@ -142,8 +142,13 @@ const AUTO_RULES = {
   },
   substrate_primary: (a) => ((a.substrate || []).length === 1 ? a.substrate[0] : null),
   puddling: (a) => ((a.substrate || []).length || (a.species || []).length || a.proboscis_extended === "yes" ? "yes" : null),
-  // Only on observations with one photo (AUTO_ONLY_IF): that photo, unless the verdict is No.
-  puddling_photos: (a) => (a.puddling === "no" ? null : [1]),
+  // Only on observations with one photo (AUTO_ONLY_IF): that photo, unless the verdict is No. Photos
+  // ticked from associated observations ("id:n") stay as they are.
+  puddling_photos: (a) => {
+    const associated = (a.puddling_photos || []).filter((r) => typeof r === "string");
+    const v = a.puddling === "no" ? associated : [1, ...associated];
+    return v.length ? v : null;
+  },
 };
 
 // Rules that apply only to some observations.
@@ -576,9 +581,10 @@ async function showObservation(id, keepPhoto = false) {
   renderObservation();
 }
 
-// An answer from the annotator. Setting an automatic field by hand stops the form filling it in.
-function setAnswer(key, value) {
-  if (autoRules[key]) markManual(key, true);
+// An answer from the annotator. Setting an automatic field by hand stops the form filling it in
+// (byHand false: a change the rule itself allows, which doesn't).
+function setAnswer(key, value, byHand = true) {
+  if (byHand && autoRules[key]) markManual(key, true);
   if (value === undefined || value === null || value === "" || (Array.isArray(value) && !value.length)) delete current.answers[key];
   else current.answers[key] = value;
   applyAuto();
@@ -648,34 +654,65 @@ function renderObservation() {
   refresh();
 }
 
+// The photos to look at: this observation's, then each associated observation's (once fetched), in
+// groups. Each photo's ref is what Photos showing puddling stores: 1, 2, … for this observation's
+// photos, and "id:n" for photo n of associated observation id.
+function photoGroups(rec) {
+  const groups = [{ from: null, photos: (rec.photos || []).map((p, i) => ({ ...p, n: i + 1, ref: i + 1 })) }];
+  for (const id of current.answers.associated_observations || []) {
+    const o = obsCache.get(id);
+    const photos = (o?.photos || []).filter((p) => !p.hidden);
+    if (photos.length) groups.push({ from: o, photos: photos.map((p, i) => ({ ...p, n: i + 1, ref: `${id}:${i + 1}` })) });
+  }
+  let index = 0;
+  for (const g of groups) for (const p of g.photos) { p.from = g.from; p.index = index++; }
+  return groups;
+}
+
+const groupLabel = (o) => [
+  "Associated observation ", h("a", { href: observationUrl(o.id), target: "_blank", rel: "noopener" }, String(o.id)),
+  h("span", { class: "muted" }, ` · ${o.taxon ? o.taxon.name : "Unknown"} · ${o.user?.login || ""}`),
+];
+
+// Keep refs in photo order; refs for photos not shown (an observation still loading) stay at the end.
+function orderedRefs(chosen, shown) {
+  return [...shown.filter((r) => chosen.has(r)), ...[...chosen].filter((r) => !shown.includes(r))];
+}
+
 function drawViewer(viewer, rec) {
-  const photos = rec.photos || [];
+  const groups = photoGroups(rec);
+  const photos = groups.flatMap((g) => g.photos);
   if (!photos.length) {
     viewer.replaceChildren(h("div", { class: "no-photo" }, "No photos"));
     return;
   }
   const i = Math.min(current.photoIndex, photos.length - 1);
   const p = photos[i];
+  const ofGroup = groups.find((g) => g.from === p.from).photos.length;
   const ticked = new Set(current.answers.puddling_photos || []);
-  const img = h("img", { src: photoUrl(p.url, "large"), alt: `Photo ${i + 1}` });
+  const img = h("img", { src: photoUrl(p.url, "large"), alt: `Photo ${p.n}` });
   img.addEventListener("error", () => img.replaceWith(h("div", { class: "no-photo" }, "Photo not available (it may have been removed from iNaturalist)")));
+  const thumb = (ph) => h("button", {
+    type: "button",
+    class: `thumb-btn${ph.index === i ? " active" : ""}`,
+    onclick: () => { current.photoIndex = ph.index; current.drawViewer(); },
+    title: ph.from ? `Observation ${ph.from.id}, photo ${ph.n}` : `Photo ${ph.n}`,
+  },
+  h("img", { src: photoUrl(ph.url, "square"), alt: "" }),
+  h("span", { class: "n" }, ph.n),
+  ticked.has(ph.ref) ? h("span", { class: "tick", title: "Shows puddling" }, "✓") : null);
   fill(viewer,
     h("a", { class: "main-photo", href: photoUrl(p.url, "original"), target: "_blank", rel: "noopener", title: "Open full size" }, img),
     h("div", { class: "photo-meta" },
-      h("b", {}, `Photo ${i + 1} of ${photos.length}`),
+      h("b", {}, `Photo ${p.n} of ${ofGroup}`),
+      p.from ? h("span", {}, ...groupLabel(p.from)) : null,
       h("span", {}, p.attribution || ""),
     ),
     photos.length > 1
-      ? h("div", { class: "thumbs" }, photos.map((ph, j) =>
-          h("button", {
-            type: "button",
-            class: `thumb-btn${j === i ? " active" : ""}`,
-            onclick: () => { current.photoIndex = j; current.drawViewer(); },
-            title: `Photo ${j + 1}`,
-          },
-          h("img", { src: photoUrl(ph.url, "square"), alt: "" }),
-          h("span", { class: "n" }, j + 1),
-          ticked.has(j + 1) ? h("span", { class: "tick", title: "Shows puddling" }, "✓") : null)))
+      ? h("div", { class: "thumbs" }, groups.map((g) => [
+          g.from ? h("div", { class: "thumb-group" }, ...groupLabel(g.from)) : null,
+          g.photos.map(thumb),
+        ]))
       : null,
   );
 }
@@ -1033,6 +1070,7 @@ function observationsField(f, rec) {
   const draw = () => {
     chips.replaceChildren(...list().map((id) => row(id, obsCache.get(id),
       h("button", { type: "button", class: "link", onclick: () => remove(id) }, "Remove"))));
+    current.redrawPhotos?.(); // their photos join the photo set
   };
 
   // Each associated observation's taxon goes into Puddling species, noting where it came from.
@@ -1067,9 +1105,13 @@ function observationsField(f, rec) {
   };
 
   // Removing an association leaves its taxon in the species list (it may still be right),
-  // but drops the "from" link.
+  // but drops the "from" link and unticks its photos.
   const remove = (id) => {
     setAnswer(f.key, list().filter((x) => x !== id));
+    const photos = current.answers.puddling_photos || [];
+    if (photos.some((r) => String(r).startsWith(`${id}:`))) {
+      setAnswer("puddling_photos", photos.filter((r) => !String(r).startsWith(`${id}:`)), false);
+    }
     const species = clone(current.answers.species || []);
     for (const s of species) {
       if (s.from_observations) s.from_observations = s.from_observations.filter((x) => x !== id);
@@ -1143,41 +1185,56 @@ function observationsField(f, rec) {
     nearby);
 }
 
+// One tick box per photo in the photo set (photoGroups), grouped by observation.
 function photosField(f, rec) {
-  const n = (rec.photos || []).length;
-  if (!n) return h("p", { class: "help" }, "No photos.");
-  const all = Array.from({ length: n }, (_, i) => i + 1);
+  const wrap = h("div");
   const chosen = () => new Set(current.answers[f.key] || []);
-  const boxes = all.map((num) => {
-    const box = h("input", { type: "checkbox" });
-    box.addEventListener("change", () => {
-      const set = chosen();
-      if (box.checked) set.add(num);
-      else set.delete(num);
-      setAnswer(f.key, all.filter((x) => set.has(x)));
-      draw();
-    });
-    return box;
-  });
-  const toggleAll = h("button", {
-    type: "button",
-    class: "link",
-    onclick: () => { setAnswer(f.key, chosen().size === n ? undefined : all); draw(); },
-  });
-  const sync = () => {
+  const draw = () => {
+    const groups = photoGroups(rec);
+    const refs = groups.flatMap((g) => g.photos.map((p) => p.ref));
+    if (!refs.length) return fill(wrap, h("p", { class: "help" }, "No photos."));
     const set = chosen();
-    boxes.forEach((box, i) => { box.checked = set.has(all[i]); });
-    toggleAll.textContent = set.size === n ? "Clear all" : "Select all";
+    const allTicked = refs.every((r) => set.has(r));
+    // Ticking associated observations' photos leaves a filled-in photo 1 as it is.
+    const own = (s) => [...s].filter((r) => typeof r === "number").sort().join();
+    const save = (next) => {
+      setAnswer(f.key, orderedRefs(next, refs), own(next) !== own(chosen()));
+      draw();
+      current.drawViewer();
+    };
+    const chip = (p) => {
+      const box = h("input", { type: "checkbox", checked: set.has(p.ref) });
+      box.addEventListener("change", () => {
+        const next = chosen();
+        if (box.checked) next.add(p.ref);
+        else next.delete(p.ref);
+        save(next);
+      });
+      return h("label", {
+        class: "check-chip",
+        onmouseenter: () => { current.photoIndex = p.index; current.drawViewer(); },
+      }, box, `Photo ${p.n}`);
+    };
+    const toggleAll = h("button", {
+      type: "button",
+      class: "link",
+      onclick: () => {
+        const next = chosen();
+        for (const r of refs) allTicked ? next.delete(r) : next.add(r);
+        save(next);
+      },
+    }, allTicked ? "Clear all" : "Select all");
+    const labelled = groups.filter((g) => g.photos.length).length > 1;
+    fill(wrap, groups.map((g, gi) => g.photos.length ? [
+      labelled ? h("div", { class: "help photo-group" }, ...(g.from ? groupLabel(g.from) : ["This observation"])) : null,
+      h("div", { class: "checks" }, g.photos.map(chip), gi === groups.length - 1 && refs.length > 1 ? toggleAll : null),
+    ] : null));
   };
-  const draw = () => { sync(); current.drawViewer(); };
-  current.redraw[f.key] = draw;
-  sync();
-  return h("div", { class: "checks" },
-    boxes.map((box, i) => h("label", {
-      class: "check-chip",
-      onmouseenter: () => { current.photoIndex = i; current.drawViewer(); },
-    }, box, `Photo ${i + 1}`)),
-    n > 1 ? toggleAll : null);
+  // Redrawn when the form fills it in, and when associated observations are added, removed or fetched.
+  current.redraw[f.key] = () => { draw(); current.drawViewer(); };
+  current.redrawPhotos = current.redraw[f.key];
+  draw();
+  return wrap;
 }
 
 // ---------- checks, status, actions ----------
@@ -1374,7 +1431,7 @@ function formatAnswer(f, v) {
     case "boolean": return v ? "yes" : "no";
     case "taxa": return v.map((t) => `${t.free_text ? `“${t.name}”` : t.name}${t.count ? ` ×${t.count}` : ""}`).join(", ");
     case "observations": return v.join(", ");
-    case "photos": return v.map((n) => `#${n}`).join(", ");
+    case "photos": return v.map((r) => (typeof r === "number" ? `#${r}` : `${r.replace(":", " #")}`)).join(", ");
     default: return String(v);
   }
 }

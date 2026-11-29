@@ -103,6 +103,8 @@ def test_flatten_answers():
     assert flatten_answer(field("species"), [{"name": "Papilio", "count": 3}, {"name": "Apis mellifera"}]) == "Papilio (3); Apis mellifera"
     assert flatten_answer(field("species"), [{"name": "small brown moth", "count": 2, "free_text": True}]) == "small brown moth (2)"
     assert flatten_answer(field("associated_observations"), [11, 12]) == "11; 12"
+    # This observation's photos are numbers; an associated observation's are "id:n".
+    assert flatten_answer(field("puddling_photos"), [1, 3, "12:2"]) == "1; 3; 12:2"
     assert flatten_answer(field("remarks"), None) == ""
 
 
