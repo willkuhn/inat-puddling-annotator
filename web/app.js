@@ -235,6 +235,8 @@ async function start() {
   } catch (err) {
     return showError(err);
   }
+  // The form version beside the page name, so everyone can see which form they're filling in.
+  document.querySelector(".brand")?.after(h("span", { class: "form-version", title: "Form version (see the codebook's change log)" }, `Form v${form.version}`));
   const hashParams = new URLSearchParams(location.hash.replace(/^#\/?/, ""));
   const authError = hashParams.get("error_description");
   const isDemo = new URLSearchParams(location.search).has("demo");
@@ -1231,7 +1233,9 @@ function refresh() {
             : ` by ${who(ann.annotated_by)}, ${fmtDate(ann.annotated_at)}`,
           savedMaybe && ann.status === "annotated" ? " · saved as Maybe, no check needed" : "",
           ann.needs_discussion ? h("span", { class: "badge discuss" }, "Needs discussion") : ""),
-    ann && ann.form_version !== form.version ? h("span", { class: "badge warn" }, `form ${ann.form_version}`) : "",
+    ann && ann.form_version !== form.version
+      ? h("span", { class: "badge warn", title: `Saved with form v${ann.form_version}; this page is form v${form.version}. Saving again updates it.` }, `saved with form v${ann.form_version}`)
+      : "",
     current.dirty ? h("span", { class: "unsaved" }, "Unsaved changes") : "",
   );
 

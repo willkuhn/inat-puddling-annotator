@@ -70,6 +70,7 @@ h3 { font-size: 0.95rem; margin: 0 0 6px; }
   border-bottom: 1px solid var(--line);
 }
 .brand { font-weight: 650; color: var(--text); text-decoration: none; }
+.form-version { margin-left: -8px; font-size: 0.8rem; color: var(--muted); white-space: nowrap; }
 .user { margin-left: auto; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px 10px; min-width: 0; }
 .user select { max-width: 11em; }
 .demo-tag { background: var(--warn-soft); color: var(--warn); border-radius: 999px; padding: 1px 10px; font-size: 0.8rem; font-weight: 600; }
