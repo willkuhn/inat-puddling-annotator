@@ -127,14 +127,26 @@ function withTaxonRow(rows, row) {
 // to go on). A field the annotator sets by hand is listed in answers.set_by_annotator and keeps their
 // value. form.json marks these fields with "auto", which holds the rule in words.
 
+// A new annotation starts with the observation's own taxon in Puddling species, count blank, the way an
+// associated observation's taxon arrives. Left untouched, that row is only a starting point: it doesn't
+// count as an answer (hasDetails), and a No or Maybe is saved without it (answersToSave).
+const taxonRow = (t) => ({
+  taxon_id: t.id, name: t.name, rank: t.rank, common_name: t.preferred_common_name || null,
+  is_lepidoptera: isLep(t), count: null,
+});
+const isStartingRow = (t, rec) =>
+  !!rec?.taxon && t.taxon_id === rec.taxon.id && t.count == null && !t.from_observations?.length;
+
 // Annotated details that mean the annotator saw puddling.
-const hasDetails = (a) => !!((a.substrate || []).length || (a.species || []).length || a.proboscis_extended === "yes");
+const hasDetails = (a, rec) => !!((a.substrate || []).length
+  || (a.species || []).some((t) => !isStartingRow(t, rec))
+  || a.proboscis_extended === "yes");
 
 // Our sweep tag (field 23279) said Maybe.
 const sweptMaybe = (obs) => (obs?.sources || []).includes("23279=maybe");
 
 const AUTO_RULES = {
-  puddling: (a, obs) => (hasDetails(a) ? "yes" : sweptMaybe(obs) ? "maybe" : null),
+  puddling: (a, obs) => (hasDetails(a, obs.record) ? "yes" : sweptMaybe(obs) ? "maybe" : null),
   individuals: (a) => {
     const counted = (a.species || []).filter((t) => t.count);
     return counted.length ? counted.reduce((sum, t) => sum + t.count, 0) : null;
@@ -167,6 +179,14 @@ function markManual(key, on) {
   else set.delete(key);
   if (set.size) current.answers.set_by_annotator = [...set].sort();
   else delete current.answers.set_by_annotator;
+}
+
+// The answers an observation opens with: the saved ones, or for a new annotation the starting species
+// row; then whatever the form fills in.
+function startingAnswers(ann, rec) {
+  const a = clone(ann?.answers || {});
+  if (!ann && rec.taxon && !a.species) a.species = [taxonRow(rec.taxon)];
+  return applyAuto(a);
 }
 
 function applyAuto(a = current.answers) {
@@ -579,7 +599,7 @@ async function showObservation(id, keepPhoto = false) {
     problem: null,
   };
   autoRules = rulesFor(data.observation);
-  applyAuto();
+  current.answers = startingAnswers(data.annotation, data.observation.record);
   const t = data.observation.record.taxon;
   document.title = `${id}${t ? ` · ${t.name}` : ""} · Puddling annotator`;
   renderObservation();
@@ -929,10 +949,7 @@ function taxaField(f, rec) {
   const list = () => current.answers[f.key] || [];
   const add = (t) => {
     if (list().some((x) => x.taxon_id === t.id)) return;
-    setAnswer(f.key, withTaxonRow(list(), {
-      taxon_id: t.id, name: t.name, rank: t.rank, common_name: t.preferred_common_name || null,
-      is_lepidoptera: isLep(t), count: null,
-    }));
+    setAnswer(f.key, withTaxonRow(list(), taxonRow(t)));
     draw();
   };
   // Something countable that can't be put to a taxon, such as "small brown moth".
@@ -1081,10 +1098,7 @@ function observationsField(f, rec) {
       if (existing) {
         existing.from_observations = [...new Set([...(existing.from_observations || []), id])];
       } else {
-        species = withTaxonRow(species, {
-          taxon_id: t.id, name: t.name, rank: t.rank, common_name: t.preferred_common_name || null,
-          is_lepidoptera: isLep(t), count: null, from_observations: [id],
-        });
+        species = withTaxonRow(species, { ...taxonRow(t), from_observations: [id] });
         added.push(t.name);
       }
     }
@@ -1199,7 +1213,7 @@ function checks(a, rec) {
   if (a.species_count != null && a.species_count < speciesLevel) {
     out.push(`Number of species (${a.species_count}) is lower than the ${speciesLevel} species-level taxa listed.`);
   }
-  if (a.puddling && a.puddling !== "yes" && hasDetails(a)) {
+  if (a.puddling && a.puddling !== "yes" && hasDetails(a, rec)) {
     out.push(`Puddling? is ${a.puddling === "no" ? "No" : "Maybe"}, but substrate, species or proboscis are filled in.`);
   }
   // An associated observation should be the same puddle: same day, close by.
@@ -1221,9 +1235,10 @@ function refresh() {
   if (!current?.actions) return;
   const ann = current.annotation;
   const savedMaybe = ann?.answers?.puddling === "maybe";
-  // What the form fills in by itself isn't an unsaved change: opening an observation the sweep marked
-  // Maybe fills in Maybe, but leaves nothing to save. It's saved along with the annotator's first answer.
-  current.dirty = !sameAnswers(current.answers, applyAuto(clone(ann?.answers || {})));
+  // What the form fills in by itself isn't an unsaved change: opening a new observation adds its taxon
+  // to Puddling species (and fills in Maybe if the sweep said so), but leaves nothing to save. It's
+  // saved along with the annotator's first answer.
+  current.dirty = !sameAnswers(current.answers, startingAnswers(ann, current.observation.record));
 
   current.statusLine.replaceChildren(
     !ann ? h("span", { class: "badge" }, "Not started")
@@ -1282,7 +1297,7 @@ function refresh() {
     }, ann.needs_discussion ? "Clear discussion flag" : "Flag for discussion"));
   }
   if (current.dirty) {
-    buttons.push(h("button", { class: "link", disabled: busy, onclick: () => { current.answers = clone(ann?.answers || {}); applyAuto(); renderObservation(); } }, "Undo changes"));
+    buttons.push(h("button", { class: "link", disabled: busy, onclick: () => { current.answers = startingAnswers(ann, current.observation.record); renderObservation(); } }, "Undo changes"));
   }
   current.actions.replaceChildren(...buttons,
     h("p", { class: "help keys" }, "Skip leaves this observation as it is. Keys: Ctrl+S save · Ctrl+Enter save and next · ] skip · [ previous"));
@@ -1341,8 +1356,18 @@ function save(andNext, force = false) {
     if (andNext) go(1);
     return;
   }
-  const answers = normalize(current.answers);
+  const answers = answersToSave();
   write(() => store.save(current.id, answers, form.version, current.annotation?.revision ?? null), andNext ? "next" : null);
+}
+
+// A No or Maybe is saved without an untouched starting species row (and the counts it filled in).
+function answersToSave() {
+  const a = clone(current.answers);
+  if (a.puddling === "no" || a.puddling === "maybe") {
+    a.species = (a.species || []).filter((t) => !isStartingRow(t, current.observation.record));
+    applyAuto(a);
+  }
+  return normalize(a);
 }
 
 // ---------- notes and history ----------

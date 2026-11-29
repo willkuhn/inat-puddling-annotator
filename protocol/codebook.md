@@ -52,8 +52,8 @@ answers change, and is listed in the export's `set_by_annotator` column. Each ru
 Key `puddling`. Your verdict after a look at the photos: **yes**, **no**, or **maybe**. This can differ from
 the sweep tag. Puddling here means an insect appears to be taking up salts or minerals from a substrate
 (field 23279's definition), not drinking nectar or resting. *Filled in:* **Maybe** when the sweep tag is
-`23279=maybe`; **Yes** once any substrate is ticked, any row is in Puddling species, or Proboscis or tongue
-extended is Yes.
+`23279=maybe`; **Yes** once any substrate is ticked, Puddling species has a row beyond the observation's
+own starting taxon (or that row has a count), or Proboscis or tongue extended is Yes.
 
 **Maybe observations get only the verdict.** They aren't useful for the study, so when the sweep said Maybe
 the page says so above the form. Have a quick look: if it is puddling, answer Yes and annotate it as usual;
@@ -76,8 +76,10 @@ different day or more than 250 m away.
 #### Puddling species
 One row per taxon, using the iNaturalist taxon lookup, at the finest rank you are confident in, with the
 count of individuals of that taxon (most in any one photo). Coarse ranks are fine, such as Lepidoptera or
-Hymenoptera. Include the observation's own taxon if it is in the puddle. Taxa from associated
-observations arrive with the count blank; correct the rank or remove the row if the photos say otherwise.
+Hymenoptera. A new annotation starts with the observation's own taxon already listed, and taxa from
+associated observations arrive the same way, all with the count blank. Fill in the counts, and correct
+the rank or remove a row if the photos say otherwise. The starting row isn't saved with a No or Maybe
+verdict unless you've given it a count.
 
 For something countable that can't be put to any taxon, type a short label (such as "small brown moth")
 and choose **Add as unidentified**. These rows go at the end of the list, have no taxon ID, and say
@@ -183,3 +185,5 @@ comments are shown beside the photos).
   need no check.
 - 0.6 (2026-11-29): substrate Clay added. "Rock (bare)" relabeled Bare rock (same meaning; value still
   `rock`).
+  - 2026-11-29, still 0.6 (no definition changed): new annotations start with the observation's own taxon
+    in Puddling species, count blank, like an associated observation's taxon.
