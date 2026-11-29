@@ -1,7 +1,19 @@
 {
-  "version": "0.4",
+  "version": "0.5",
   "lepidoptera_taxon_id": 47157,
   "fields": [
+    {
+      "key": "puddling",
+      "section": "First look",
+      "label": "Does this observation depict puddling behavior?",
+      "type": "choice",
+      "options": [
+        {"value": "yes", "label": "Yes"},
+        {"value": "no", "label": "No"},
+        {"value": "maybe", "label": "Maybe"}
+      ],
+      "auto": "Auto-filled from our sweep tag and your choices below. Manually change if you feel this is incorrect."
+    },
     {
       "key": "associated_observations",
       "section": "Same puddle",
@@ -55,28 +67,8 @@
       "type": "text"
     },
     {
-      "key": "setting",
-      "section": "Setting and substrate",
-      "label": "Setting",
-      "type": "multi",
-      "options": [
-        {"value": "stream_bank", "label": "Stream or river bank"},
-        {"value": "seep", "label": "Seep, spring, or wet rock face"},
-        {"value": "trail", "label": "Trail"},
-        {"value": "road", "label": "Road (paved or unpaved)"},
-        {"value": "parking", "label": "Parking area or pullout"},
-        {"value": "campsite", "label": "Campsite or picnic area"},
-        {"value": "structure", "label": "Building or bridge"},
-        {"value": "field", "label": "Field or meadow"},
-        {"value": "forest", "label": "Forest, off trail"},
-        {"value": "other", "label": "Other"},
-        {"value": "cant_tell", "label": "Can't tell"}
-      ],
-      "help": "Where is this puddle located? Check all that apply."
-    },
-    {
       "key": "substrate",
-      "section": "Setting and substrate",
+      "section": "Substrate",
       "label": "Puddling substrate",
       "type": "multi",
       "primary_key": "substrate_primary",
@@ -104,7 +96,7 @@
     },
     {
       "key": "substrate_primary",
-      "section": "Setting and substrate",
+      "section": "Substrate",
       "label": "Primary substrate",
       "type": "choice",
       "options_from": "substrate",
@@ -113,7 +105,7 @@
     },
     {
       "key": "substrate_wet",
-      "section": "Setting and substrate",
+      "section": "Substrate",
       "label": "Does the substrate look wet?",
       "type": "choice",
       "options": [
@@ -124,14 +116,14 @@
     },
     {
       "key": "substrate_remarks",
-      "section": "Setting and substrate",
-      "label": "Setting and substrate remarks",
+      "section": "Substrate",
+      "label": "Substrate remarks",
       "type": "text",
       "help": "Anything the choices don't capture, including what \"Other\" is."
     },
     {
       "key": "proboscis_extended",
-      "section": "Behavior and photos",
+      "section": "Behavior",
       "label": "Proboscis or tongue extended?",
       "type": "choice",
       "options": [
@@ -142,42 +134,11 @@
       "help": "Is any individual's proboscis or tongue touching the substrate? Is it licking something?"
     },
     {
-      "key": "puddling_photos",
-      "section": "Behavior and photos",
-      "label": "Photos showing puddling",
-      "type": "photos",
-      "help": "Which photos show puddling behavior?",
-      "auto": "Checked automatically when this observation has only one photo, unless you answer No to the puddling question below."
-    },
-    {
       "key": "remarks",
       "section": "Wrap-up",
       "label": "Remarks",
       "type": "text",
       "help": "Anything else, including a count the observer gives in the description or comments."
-    },
-    {
-      "key": "confidence",
-      "section": "Wrap-up",
-      "label": "Confidence in this annotation",
-      "type": "choice",
-      "options": [
-        {"value": "high", "label": "High"},
-        {"value": "medium", "label": "Medium"},
-        {"value": "low", "label": "Low"}
-      ]
-    },
-    {
-      "key": "puddling",
-      "section": "Wrap-up",
-      "label": "Does this observation depict puddling behavior?",
-      "type": "choice",
-      "options": [
-        {"value": "yes", "label": "Yes"},
-        {"value": "no", "label": "No"},
-        {"value": "maybe", "label": "Maybe"}
-      ],
-      "auto": "Auto-filled based on your choices above. Manually change if you feel this is incorrect."
     }
   ]
 }

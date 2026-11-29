@@ -24,7 +24,12 @@ every step is scripted or recorded.
   export.covered_by), never stored separately. Skip records nothing.
 - Form 0.3 (2026-11-28): some fields fill themselves in (form.json "auto" says how; app.js `AUTO_RULES`
   does it). Ones the annotator sets by hand are listed in `answers.set_by_annotator` and keep their value.
-  Unidentified species rows have `free_text: true` and no taxon ID. Puddling? is last on the form.
+  Unidentified species rows have `free_text: true` and no taxon ID.
+- Form 0.5 (2026-11-29): Puddling? is first on the form, filled in as Maybe from `23279=maybe`. Maybe
+  observations get only the verdict ("Save as Maybe and next") and need no check (page-side only: the
+  list leaves them out of To check; their status stays `annotated`). Confidence, Photos showing puddling and
+  Setting were dropped; old answers keep those values in the database, but they aren't shown or exported.
+  Associated observations' photos still show in the viewer.
 - Sign-in (2026-11-28): email plus a one-time code (Supabase OTP). The email carries only the code, no
   link (2026-11-29): Laura's university mail scanner opened the link before delivery, which used up the code.
   Will adds annotators by email with `pipeline/annotators.py`; signups stay off. Email-only access without

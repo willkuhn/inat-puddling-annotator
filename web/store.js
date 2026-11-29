@@ -13,16 +13,21 @@ export class ConflictError extends Error {
 const PAGE = 1000;
 
 // covered_by: the observations whose annotation lists this one as an associated observation.
+// puddling: the saved verdict (the list leaves Maybes out of checking).
 function withCoverage(rows, links) {
   const coveredBy = new Map();
-  for (const { observation_id: by, associated } of links) {
+  const verdict = new Map();
+  for (const { observation_id: by, associated, puddling } of links) {
+    verdict.set(by, puddling ?? null);
     for (const id of associated || []) {
       if (id === by) continue;
       if (!coveredBy.has(id)) coveredBy.set(id, []);
       coveredBy.get(id).push(by);
     }
   }
-  return rows.map((r) => ({ ...r, covered_by: (coveredBy.get(r.id) || []).sort((a, b) => a - b) }));
+  return rows.map((r) => ({
+    ...r, puddling: verdict.get(r.id) ?? null, covered_by: (coveredBy.get(r.id) || []).sort((a, b) => a - b),
+  }));
 }
 
 export class SupabaseStore {
@@ -82,7 +87,7 @@ export class SupabaseStore {
   async queue() {
     const [rows, links] = await Promise.all([
       this.#all("queue", "*", "id"),
-      this.#all("annotations", "observation_id, associated:answers->associated_observations", "observation_id"),
+      this.#all("annotations", "observation_id, associated:answers->associated_observations, puddling:answers->>puddling", "observation_id"),
     ]);
     return withCoverage(rows, links);
   }
@@ -226,7 +231,7 @@ export class DemoStore {
 
   async queue() {
     const links = Object.values(this.data.annotations).map((a) => ({
-      observation_id: a.observation_id, associated: a.answers?.associated_observations,
+      observation_id: a.observation_id, associated: a.answers?.associated_observations, puddling: a.answers?.puddling,
     }));
     return withCoverage(this.#rows(), links);
   }

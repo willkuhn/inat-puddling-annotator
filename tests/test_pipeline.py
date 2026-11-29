@@ -103,8 +103,6 @@ def test_flatten_answers():
     assert flatten_answer(field("species"), [{"name": "Papilio", "count": 3}, {"name": "Apis mellifera"}]) == "Papilio (3); Apis mellifera"
     assert flatten_answer(field("species"), [{"name": "small brown moth", "count": 2, "free_text": True}]) == "small brown moth (2)"
     assert flatten_answer(field("associated_observations"), [11, 12]) == "11; 12"
-    # This observation's photos are numbers; an associated observation's are "id:n".
-    assert flatten_answer(field("puddling_photos"), [1, 3, "12:2"]) == "1; 3; 12:2"
     assert flatten_answer(field("remarks"), None) == ""
 
 
@@ -121,6 +119,8 @@ def test_export_rows():
             "species": [{"taxon_id": 1, "name": "Papilio glaucus", "rank": "species", "is_lepidoptera": True, "count": 4}],
             "associated_observations": [99],
             "individuals": 9, "set_by_annotator": ["individuals"],
+            # Dropped from the form in 0.5: kept in the database, not exported.
+            "confidence": "high", "setting": ["road"], "puddling_photos": [1],
         },
     }]
     notes = [{"id": 1, "observation_id": 7, "author": "u1", "created_at": "t", "body": "hm"}]
@@ -132,6 +132,7 @@ def test_export_rows():
     assert rows[0]["species"] == "Papilio glaucus (4)" and rows[0]["note_count"] == 1
     assert rows[1]["in_latest_snapshot"] is False
     assert rows[0]["set_by_annotator"] == "individuals" and rows[1]["set_by_annotator"] == ""
+    assert not {"confidence", "setting", "puddling_photos"} & rows[0].keys() and rows[0]["puddling"] == "yes"
     assert list(species_rows(annotations))[0]["count"] == 4
     assert list(association_rows(annotations)) == [{"observation_id": 7, "associated_observation_id": 99}]
 

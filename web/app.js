@@ -123,11 +123,18 @@ function withTaxonRow(rows, row) {
 }
 
 // ---------- fields the form fills in ----------
-// Each rule gives a field's value from the other answers (null when there's nothing to go on). A field
-// the annotator sets by hand is listed in answers.set_by_annotator and keeps their value. form.json marks
-// these fields with "auto", which holds the rule in words.
+// Each rule gives a field's value from the other answers and the observation (null when there's nothing
+// to go on). A field the annotator sets by hand is listed in answers.set_by_annotator and keeps their
+// value. form.json marks these fields with "auto", which holds the rule in words.
+
+// Annotated details that mean the annotator saw puddling.
+const hasDetails = (a) => !!((a.substrate || []).length || (a.species || []).length || a.proboscis_extended === "yes");
+
+// Our sweep tag (field 23279) said Maybe.
+const sweptMaybe = (obs) => (obs?.sources || []).includes("23279=maybe");
 
 const AUTO_RULES = {
+  puddling: (a, obs) => (hasDetails(a) ? "yes" : sweptMaybe(obs) ? "maybe" : null),
   individuals: (a) => {
     const counted = (a.species || []).filter((t) => t.count);
     return counted.length ? counted.reduce((sum, t) => sum + t.count, 0) : null;
@@ -141,28 +148,15 @@ const AUTO_RULES = {
     return "no";
   },
   substrate_primary: (a) => ((a.substrate || []).length === 1 ? a.substrate[0] : null),
-  puddling: (a) => ((a.substrate || []).length || (a.species || []).length || a.proboscis_extended === "yes" ? "yes" : null),
-  // Only on observations with one photo (AUTO_ONLY_IF): that photo, unless the verdict is No. Photos
-  // ticked from associated observations ("id:n") stay as they are.
-  puddling_photos: (a) => {
-    const associated = (a.puddling_photos || []).filter((r) => typeof r === "string");
-    const v = a.puddling === "no" ? associated : [1, ...associated];
-    return v.length ? v : null;
-  },
 };
 
-// Rules that apply only to some observations.
-const AUTO_ONLY_IF = {
-  puddling_photos: (rec) => (rec.photos || []).length === 1,
-};
-
-// The rules in force on this observation, set when it opens.
+// The rules in force on this observation (answers only), set when it opens.
 let autoRules = {};
 
-function rulesFor(rec) {
+function rulesFor(obs) {
   return Object.fromEntries(form.fields
-    .filter((f) => f.auto && AUTO_RULES[f.key] && (AUTO_ONLY_IF[f.key]?.(rec) ?? true))
-    .map((f) => [f.key, AUTO_RULES[f.key]]));
+    .filter((f) => f.auto && AUTO_RULES[f.key])
+    .map((f) => [f.key, (a) => AUTO_RULES[f.key](a, obs)]));
 }
 
 const isManual = (key) => (current.answers.set_by_annotator || []).includes(key);
@@ -438,6 +432,7 @@ const STATUS_FILTERS = [
   ["annotated", "Annotated, not checked"],
   ["to_check", "For me to check"],
   ["checked", "Checked"],
+  ["maybe", "Saved as Maybe (no check needed)"],
   ["discussion", "Needs discussion"],
   ["covered", "Covered by an associated observation"],
   ["all", "All"],
@@ -446,14 +441,19 @@ const STATUS_FILTERS = [
 // Not annotated itself, but listed as an associated observation in another observation's annotation.
 const isCovered = (r) => !r.status && (r.covered_by || []).length > 0;
 
+// Saved as Maybe: only the verdict is recorded, and it needs no check.
+const isMaybe = (r) => !!r.status && r.puddling === "maybe";
+const needsCheck = (r) => r.status === "annotated" && !isMaybe(r);
+
 function applyFilters() {
   const q = filters.search.trim().toLowerCase();
   const rows = queueRows.filter((r) => {
     switch (filters.status) {
       case "not_started": if (r.status || isCovered(r)) return false; break;
       case "covered": if (!isCovered(r)) return false; break;
-      case "annotated": if (r.status !== "annotated") return false; break;
-      case "to_check": if (r.status !== "annotated" || r.annotated_by === me.id) return false; break;
+      case "annotated": if (!needsCheck(r)) return false; break;
+      case "to_check": if (!needsCheck(r) || r.annotated_by === me.id) return false; break;
+      case "maybe": if (!isMaybe(r)) return false; break;
       case "checked": if (r.status !== "checked") return false; break;
       case "discussion": if (!r.needs_discussion) return false; break;
     }
@@ -475,6 +475,7 @@ function statusBadge(r) {
       `Covered by ${r.covered_by.join(", ")}`);
   }
   if (!r.status) return h("span", { class: "badge" }, "Not started");
+  if (isMaybe(r) && r.status === "annotated") return h("span", { class: "badge maybe", title: "Saved as Maybe: no check needed" }, "Maybe");
   return h("span", { class: `badge ${r.status}` }, r.status === "checked" ? "Checked" : "Annotated");
 }
 
@@ -494,10 +495,11 @@ function renderList() {
     ["Observations", queueRows.length],
     ["To annotate", count((r) => !r.status && !isCovered(r))],
     ["Covered by an associated observation", count(isCovered)],
-    ["Annotated, not checked", count((r) => r.status === "annotated")],
+    ["Annotated, not checked", count(needsCheck)],
     ["Checked", count((r) => r.status === "checked")],
+    ["Saved as Maybe", count(isMaybe)],
     ["Needs discussion", count((r) => r.needs_discussion)],
-    ["For me to check", count((r) => r.status === "annotated" && r.annotated_by !== me.id)],
+    ["For me to check", count((r) => needsCheck(r) && r.annotated_by !== me.id)],
   ];
   const sources = [...new Set(queueRows.flatMap((r) => r.sources || []))].sort();
   const set = (key) => (e) => { filters[key] = e.target.value; saveFilters(); renderList(); };
@@ -574,17 +576,16 @@ async function showObservation(id, keepPhoto = false) {
     photoIndex,
     problem: null,
   };
-  autoRules = rulesFor(data.observation.record);
+  autoRules = rulesFor(data.observation);
   applyAuto();
   const t = data.observation.record.taxon;
   document.title = `${id}${t ? ` · ${t.name}` : ""} · Puddling annotator`;
   renderObservation();
 }
 
-// An answer from the annotator. Setting an automatic field by hand stops the form filling it in
-// (byHand false: a change the rule itself allows, which doesn't).
-function setAnswer(key, value, byHand = true) {
-  if (byHand && autoRules[key]) markManual(key, true);
+// An answer from the annotator. Setting an automatic field by hand stops the form filling it in.
+function setAnswer(key, value) {
+  if (autoRules[key]) markManual(key, true);
   if (value === undefined || value === null || value === "" || (Array.isArray(value) && !value.length)) delete current.answers[key];
   else current.answers[key] = value;
   applyAuto();
@@ -608,6 +609,7 @@ function renderObservation() {
   current.warnings = h("div", { class: "warnings" });
   current.actions = h("div", { class: "actions" });
   current.problemBox = h("div");
+  current.maybeBox = h("div");
 
   current.redraw = {};
   current.autoSigs = {};
@@ -620,6 +622,7 @@ function renderObservation() {
       blocks.push(h("h2", { class: "form-section" }, section));
     }
     blocks.push(fieldBlock(f, rec));
+    if (f.key === "puddling") blocks.push(current.maybeBox);
   }
   redrawAuto();
 
@@ -655,14 +658,13 @@ function renderObservation() {
 }
 
 // The photos to look at: this observation's, then each associated observation's (once fetched), in
-// groups. Each photo's ref is what Photos showing puddling stores: 1, 2, … for this observation's
-// photos, and "id:n" for photo n of associated observation id.
+// groups.
 function photoGroups(rec) {
-  const groups = [{ from: null, photos: (rec.photos || []).map((p, i) => ({ ...p, n: i + 1, ref: i + 1 })) }];
+  const groups = [{ from: null, photos: (rec.photos || []).map((p, i) => ({ ...p, n: i + 1 })) }];
   for (const id of current.answers.associated_observations || []) {
     const o = obsCache.get(id);
     const photos = (o?.photos || []).filter((p) => !p.hidden);
-    if (photos.length) groups.push({ from: o, photos: photos.map((p, i) => ({ ...p, n: i + 1, ref: `${id}:${i + 1}` })) });
+    if (photos.length) groups.push({ from: o, photos: photos.map((p, i) => ({ ...p, n: i + 1 })) });
   }
   let index = 0;
   for (const g of groups) for (const p of g.photos) { p.from = g.from; p.index = index++; }
@@ -674,11 +676,6 @@ const groupLabel = (o) => [
   h("span", { class: "muted" }, ` · ${o.taxon ? o.taxon.name : "Unknown"} · ${o.user?.login || ""}`),
 ];
 
-// Keep refs in photo order; refs for photos not shown (an observation still loading) stay at the end.
-function orderedRefs(chosen, shown) {
-  return [...shown.filter((r) => chosen.has(r)), ...[...chosen].filter((r) => !shown.includes(r))];
-}
-
 function drawViewer(viewer, rec) {
   const groups = photoGroups(rec);
   const photos = groups.flatMap((g) => g.photos);
@@ -689,7 +686,6 @@ function drawViewer(viewer, rec) {
   const i = Math.min(current.photoIndex, photos.length - 1);
   const p = photos[i];
   const ofGroup = groups.find((g) => g.from === p.from).photos.length;
-  const ticked = new Set(current.answers.puddling_photos || []);
   const img = h("img", { src: photoUrl(p.url, "large"), alt: `Photo ${p.n}` });
   img.addEventListener("error", () => img.replaceWith(h("div", { class: "no-photo" }, "Photo not available (it may have been removed from iNaturalist)")));
   const thumb = (ph) => h("button", {
@@ -699,8 +695,7 @@ function drawViewer(viewer, rec) {
     title: ph.from ? `Observation ${ph.from.id}, photo ${ph.n}` : `Photo ${ph.n}`,
   },
   h("img", { src: photoUrl(ph.url, "square"), alt: "" }),
-  h("span", { class: "n" }, ph.n),
-  ticked.has(ph.ref) ? h("span", { class: "tick", title: "Shows puddling" }, "✓") : null);
+  h("span", { class: "n" }, ph.n));
   fill(viewer,
     h("a", { class: "main-photo", href: photoUrl(p.url, "original"), target: "_blank", rel: "noopener", title: "Open full size" }, img),
     h("div", { class: "photo-meta" },
@@ -775,7 +770,6 @@ function fieldBlock(f, rec) {
     text: () => textField(f),
     taxa: () => taxaField(f, rec),
     observations: () => observationsField(f, rec),
-    photos: () => photosField(f, rec),
   }[f.type];
   if (f.type === "boolean") {
     return h("div", { class: "field" }, widget(), f.help ? h("p", { class: "help" }, ...helpText(f.help)) : null);
@@ -1070,7 +1064,7 @@ function observationsField(f, rec) {
   const draw = () => {
     chips.replaceChildren(...list().map((id) => row(id, obsCache.get(id),
       h("button", { type: "button", class: "link", onclick: () => remove(id) }, "Remove"))));
-    current.redrawPhotos?.(); // their photos join the photo set
+    current.drawViewer?.(); // their photos join the photo set
   };
 
   // Each associated observation's taxon goes into Puddling species, noting where it came from.
@@ -1105,13 +1099,9 @@ function observationsField(f, rec) {
   };
 
   // Removing an association leaves its taxon in the species list (it may still be right),
-  // but drops the "from" link and unticks its photos.
+  // but drops the "from" link.
   const remove = (id) => {
     setAnswer(f.key, list().filter((x) => x !== id));
-    const photos = current.answers.puddling_photos || [];
-    if (photos.some((r) => String(r).startsWith(`${id}:`))) {
-      setAnswer("puddling_photos", photos.filter((r) => !String(r).startsWith(`${id}:`)), false);
-    }
     const species = clone(current.answers.species || []);
     for (const s of species) {
       if (s.from_observations) s.from_observations = s.from_observations.filter((x) => x !== id);
@@ -1185,58 +1175,6 @@ function observationsField(f, rec) {
     nearby);
 }
 
-// One tick box per photo in the photo set (photoGroups), grouped by observation.
-function photosField(f, rec) {
-  const wrap = h("div");
-  const chosen = () => new Set(current.answers[f.key] || []);
-  const draw = () => {
-    const groups = photoGroups(rec);
-    const refs = groups.flatMap((g) => g.photos.map((p) => p.ref));
-    if (!refs.length) return fill(wrap, h("p", { class: "help" }, "No photos."));
-    const set = chosen();
-    const allTicked = refs.every((r) => set.has(r));
-    // Ticking associated observations' photos leaves a filled-in photo 1 as it is.
-    const own = (s) => [...s].filter((r) => typeof r === "number").sort().join();
-    const save = (next) => {
-      setAnswer(f.key, orderedRefs(next, refs), own(next) !== own(chosen()));
-      draw();
-      current.drawViewer();
-    };
-    const chip = (p) => {
-      const box = h("input", { type: "checkbox", checked: set.has(p.ref) });
-      box.addEventListener("change", () => {
-        const next = chosen();
-        if (box.checked) next.add(p.ref);
-        else next.delete(p.ref);
-        save(next);
-      });
-      return h("label", {
-        class: "check-chip",
-        onmouseenter: () => { current.photoIndex = p.index; current.drawViewer(); },
-      }, box, `Photo ${p.n}`);
-    };
-    const toggleAll = h("button", {
-      type: "button",
-      class: "link",
-      onclick: () => {
-        const next = chosen();
-        for (const r of refs) allTicked ? next.delete(r) : next.add(r);
-        save(next);
-      },
-    }, allTicked ? "Clear all" : "Select all");
-    const labelled = groups.filter((g) => g.photos.length).length > 1;
-    fill(wrap, groups.map((g, gi) => g.photos.length ? [
-      labelled ? h("div", { class: "help photo-group" }, ...(g.from ? groupLabel(g.from) : ["This observation"])) : null,
-      h("div", { class: "checks" }, g.photos.map(chip), gi === groups.length - 1 && refs.length > 1 ? toggleAll : null),
-    ] : null));
-  };
-  // Redrawn when the form fills it in, and when associated observations are added, removed or fetched.
-  current.redraw[f.key] = () => { draw(); current.drawViewer(); };
-  current.redrawPhotos = current.redraw[f.key];
-  draw();
-  return wrap;
-}
-
 // ---------- checks, status, actions ----------
 
 function checks(a, rec) {
@@ -1249,8 +1187,8 @@ function checks(a, rec) {
   if (substrates.length > 1 && !a.substrate_primary) {
     out.push("Several substrates are ticked: mark the primary one with ☆.");
   }
-  if ((substrates.includes("other") || (a.setting || []).includes("other")) && !a.substrate_remarks) {
-    out.push("Other is checked: Use the Setting and substrate remarks to tell us about it.");
+  if (substrates.includes("other") && !a.substrate_remarks) {
+    out.push("Other is checked: Use the Substrate remarks to tell us about it.");
   }
   if (a.non_lep_present === "no" && species.some((t) => t.is_lepidoptera === false)) {
     out.push("Non-Lepidoptera present is No, but the species list has a non-Lepidoptera row.");
@@ -1259,7 +1197,7 @@ function checks(a, rec) {
   if (a.species_count != null && a.species_count < speciesLevel) {
     out.push(`Number of species (${a.species_count}) is lower than the ${speciesLevel} species-level taxa listed.`);
   }
-  if (a.puddling && a.puddling !== "yes" && AUTO_RULES.puddling(a) === "yes") {
+  if (a.puddling && a.puddling !== "yes" && hasDetails(a)) {
     out.push(`Puddling? is ${a.puddling === "no" ? "No" : "Maybe"}, but substrate, species or proboscis are filled in.`);
   }
   // An associated observation should be the same puddle: same day, close by.
@@ -1280,8 +1218,9 @@ function checks(a, rec) {
 function refresh() {
   if (!current?.actions) return;
   const ann = current.annotation;
-  // What the form fills in by itself isn't an unsaved change: opening a one-photo observation ticks its
-  // photo, but leaves nothing to save. It's saved along with the annotator's first answer.
+  const savedMaybe = ann?.answers?.puddling === "maybe";
+  // What the form fills in by itself isn't an unsaved change: opening an observation the sweep marked
+  // Maybe fills in Maybe, but leaves nothing to save. It's saved along with the annotator's first answer.
   current.dirty = !sameAnswers(current.answers, applyAuto(clone(ann?.answers || {})));
 
   current.statusLine.replaceChildren(
@@ -1290,10 +1229,19 @@ function refresh() {
           ann.status === "checked"
             ? ` by ${who(ann.checked_by)}, ${fmtDate(ann.checked_at)} · annotated by ${who(ann.annotated_by)}, ${fmtDate(ann.annotated_at)}`
             : ` by ${who(ann.annotated_by)}, ${fmtDate(ann.annotated_at)}`,
+          savedMaybe && ann.status === "annotated" ? " · saved as Maybe, no check needed" : "",
           ann.needs_discussion ? h("span", { class: "badge discuss" }, "Needs discussion") : ""),
     ann && ann.form_version !== form.version ? h("span", { class: "badge warn" }, `form ${ann.form_version}`) : "",
     current.dirty ? h("span", { class: "unsaved" }, "Unsaved changes") : "",
   );
+
+  // The sweep said Maybe and nothing has been saved: one click records Maybe and moves on.
+  const unsure = sweptMaybe(current.observation) && current.answers.puddling === "maybe" && !ann;
+  current.maybeBox.replaceChildren(unsure
+    ? h("div", { class: "banner info maybe-prompt" },
+        h("p", {}, "In our initial sweep, we weren't sure whether this observation depicts puddling. Have a quick look, and if you're also unsure, save it as Maybe and go on to the next observation."),
+        h("button", { type: "button", class: "small", disabled: current.busy, onclick: () => save(true, true) }, "Save as Maybe and next"))
+    : "");
 
   const warnings = checks(current.answers, current.observation.record);
   current.warnings.replaceChildren(...warnings.map((w) => message(w, "warn")));
@@ -1314,7 +1262,7 @@ function refresh() {
       title: "Go to the next observation without saving anything here",
     }, "Skip"),
   ];
-  if (ann?.status === "annotated") {
+  if (ann?.status === "annotated" && !savedMaybe) {
     buttons.push(h("button", {
       disabled: busy || current.dirty || mine,
       title: mine ? "You can't check your own annotation" : current.dirty ? "Save or undo your changes first" : "You agree with this annotation as it stands",
@@ -1382,9 +1330,10 @@ async function patchQueueRow(id) {
   }
 }
 
-function save(andNext) {
+// force: save even with nothing changed by hand (Save as Maybe keeps the filled-in Maybe).
+function save(andNext, force = false) {
   if (!current || current.busy) return;
-  if (!current.dirty) {
+  if (!current.dirty && !force) {
     if (andNext) go(1);
     return;
   }
@@ -1431,7 +1380,6 @@ function formatAnswer(f, v) {
     case "boolean": return v ? "yes" : "no";
     case "taxa": return v.map((t) => `${t.free_text ? `“${t.name}”` : t.name}${t.count ? ` ×${t.count}` : ""}`).join(", ");
     case "observations": return v.join(", ");
-    case "photos": return v.map((r) => (typeof r === "number" ? `#${r}` : `${r.replace(":", " #")}`)).join(", ");
     default: return String(v);
   }
 }

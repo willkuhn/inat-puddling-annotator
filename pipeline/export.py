@@ -47,7 +47,7 @@ def flatten_answer(field, value):
         return "true" if value else "false"
     if kind == "taxa":
         return "; ".join(f"{t['name']} ({t['count']})" if t.get("count") else t["name"] for t in value)
-    if kind in ("observations", "photos"):
+    if kind == "observations":
         return "; ".join(str(v) for v in value)
     return value
 
