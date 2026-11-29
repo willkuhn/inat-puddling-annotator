@@ -55,6 +55,21 @@ class Supabase:
             raise SupabaseError(f"{method} {table}: HTTP {err.code} {err.read().decode(errors='replace')}") from None
         return json.loads(raw) if raw else None
 
+    def auth_admin(self, method, path, params=None, body=None):
+        """Call Supabase Auth's admin API (users), e.g. auth_admin("GET", "users")."""
+        url = f"{self.url}/auth/v1/admin/{path}"
+        if params:
+            url = f"{url}?{urllib.parse.urlencode(params)}"
+        headers = {"apikey": self.key, "Authorization": f"Bearer {self.key}", "Content-Type": "application/json"}
+        data = None if body is None else json.dumps(body).encode("utf-8")
+        req = urllib.request.Request(url, data=data, method=method, headers=headers)
+        try:
+            with urllib.request.urlopen(req, timeout=60) as resp:
+                raw = resp.read()
+        except urllib.error.HTTPError as err:
+            raise SupabaseError(f"{method} auth/{path}: HTTP {err.code} {err.read().decode(errors='replace')}") from None
+        return json.loads(raw) if raw else None
+
     def select_all(self, table, select="*", order="id", page_size=1000, **filters):
         rows = []
         offset = 0

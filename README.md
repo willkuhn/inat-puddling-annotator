@@ -36,14 +36,20 @@ The form's fields are defined in `web/form.json` and explained in `protocol/code
 1. Create a free account and a new project at [supabase.com](https://supabase.com).
 2. **SQL Editor:** paste all of `supabase/schema.sql` and run it.
 3. **Authentication → Sign In / Providers:** keep Email on, and turn off "Allow new users to sign up".
+   **Authentication → Emails → Magic Link:** put the code in the email, so people can sign in by typing
+   it (the link keeps working too). For example, subject "Your puddling annotator sign-in code", body:
+   ```html
+   <p>Your sign-in code for the puddling annotator: <strong>{{ .Token }}</strong></p>
+   <p>Or open <a href="{{ .ConfirmationURL }}">this link</a> in the browser where you asked for the code.</p>
+   ```
 4. **Authentication → URL Configuration:** set the Site URL to the page's address
    (`https://willkuhn.github.io/inat-puddling-annotator/`), and add it plus `http://localhost:8797/`
    under Redirect URLs.
-5. **Authentication → Users → Invite user** for each annotator. Then, in the SQL Editor, add each one to
-   the annotator list:
-   ```sql
-   insert into public.annotators (user_id, display_name, inat_login)
-   select id, 'Display Name', 'their_inat_login' from auth.users where email = 'their@email';
+5. Add each annotator by email, once step 6's `.env` is in place. No email is sent; they just open the
+   page, enter that address, and type the code it emails them:
+   ```
+   python -m pipeline.annotators add their@email "Display Name" --inat their_inat_login
+   python -m pipeline.annotators list
    ```
 6. **Project Settings → API Keys:**
    - Put the Project URL and the **publishable** key in `web/config.js`. These are meant to be public;
@@ -74,9 +80,14 @@ behavior" tag comments, so a few conversational comments get in too. Check the s
 
 ## Routine use
 
-- **Annotate:** open the page, sign in with the emailed link, pick from the list.
+- **Annotate:** open the page, sign in with the code emailed to you, pick from the list.
   Keys: Ctrl+S save, Ctrl+Enter save and go to the next, `[` and `]` previous and next.
 - **After more tagging on iNat:** rerun intake and upload, and commit the snapshot.
+- **The Puddling behavior project on iNat:** `python3 -m scripts.add_to_project --dry-run` counts the
+  observations with the "Puddling behavior?" field that aren't in the
+  [project](https://www.inaturalist.org/projects/puddling-behavior) yet. Without `--dry-run` it adds them,
+  using your iNat API token (it asks for it, and asks you to type "yes" first). This is the only step that
+  writes to iNaturalist. Each result is logged in `logs/`.
 - **Changing the form:** edit `web/form.json`, raise its `version`, and add a line to the codebook's
   change log. Annotations keep the version they were saved with.
 - **A citable dataset:** `python -m pipeline.export --out exports/<date>`, commit, and make a GitHub

@@ -6,7 +6,7 @@ every step is scripted or recorded.
 
 ## Parts
 - `pipeline/` (Python, stdlib only): `intake` (iNat → `snapshots/<id>/`), `upload` (snapshot → Supabase),
-  `export` (Supabase → `exports/`). Shared: `inat.py` (throttled GETs), `snapshot.py`, `supa.py`.
+  `export` (Supabase → `exports/`), `annotators` (add people by email). Shared: `inat.py` (throttled GETs), `snapshot.py`, `supa.py`.
 - `web/`: static page on GitHub Pages, no build step. `app.js` (views), `store.js` (Supabase store and a
   browser-only demo store with the same rules), `inat.js` (live iNat lookups), `form.json` (the form).
 - `supabase/schema.sql`: tables, triggers and access rules. Must stay safe to re-run.
@@ -22,9 +22,18 @@ every step is scripted or recorded.
 - Associated observations add their taxa to the species list and "cover" sample observations, which
   leave the To annotate list. Coverage is derived from saved annotations (store.js withCoverage,
   export.covered_by), never stored separately. Skip records nothing.
+- Form 0.3 (2026-11-28): some fields fill themselves in (form.json "auto" says how; app.js `AUTO_RULES`
+  does it). Ones the annotator sets by hand are listed in `answers.set_by_annotator` and keep their value.
+  Unidentified species rows have `free_text: true` and no taxon ID. Puddling? is last on the form.
+- Sign-in (2026-11-28): email plus a one-time code (Supabase OTP; the link in the email also works).
+  Will adds annotators by email with `pipeline/annotators.py`; signups stay off. Email-only access without
+  a code was rejected (anyone knowing an address could act as that person). Sign-in through iNaturalist
+  was put off: it needs iNat app-owner approval and a server function, and iNat tokens carry write access.
 
 ## Rules
-- Never write to iNaturalist. Unauthenticated GETs only, about 1 request/second overall.
+- The pipeline and page never write to iNaturalist: unauthenticated GETs only, about 1 request/second overall.
+  The one exception is `scripts/add_to_project.py` (adds field-23279 observations to the Puddling behavior
+  project, 318803), which Will runs by hand with his own API token, kept in memory only.
 - Never commit the Supabase secret key or `.env`. The publishable key in `web/config.js` is fine.
 - Snapshots of public iNat records may be committed; photos may not (link to iNat's copies).
 - Don't add observers' real names to snapshots; logins are enough. Photo attribution strings stay (credit).

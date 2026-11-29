@@ -1,50 +1,119 @@
 {
-  "version": "0.2",
+  "version": "0.3",
   "lepidoptera_taxon_id": 47157,
   "fields": [
     {
-      "key": "puddling",
-      "label": "Puddling?",
+      "key": "associated_observations",
+      "section": "Same puddle",
+      "label": "Associated observations",
+      "type": "observations",
+      "help": "Other iNat observations of the same puddle at the same time: paste URLs or IDs, or search nearby. Taxa from associated observations will go into the species table below."
+    },
+    {
+      "key": "species",
+      "section": "Insects",
+      "label": "Puddling species",
+      "type": "taxa",
+      "help": "How many species do you see across the observation photos? Add each species to a new row, then indicate how many individuals you see. For things you can't identify, add a more generic taxon like \"bumble bees\" (*Bombus*) or \"butterflies\" (Papilionoidea). For blurry or really hard-to-ID puddlers, just add a label (like \"small brown moth\") and pick \"Add as unidentified\"."
+    },
+    {
+      "key": "individuals",
+      "section": "Insects",
+      "label": "Number of individuals",
+      "type": "integer",
+      "auto": "Update manually if this seems wrong."
+    },
+    {
+      "key": "individuals_minimum",
+      "section": "Insects",
+      "label": "Count is a minimum (some out of frame, hidden, or too many to count)",
+      "type": "boolean"
+    },
+    {
+      "key": "species_count",
+      "section": "Insects",
+      "label": "Number of species in puddle",
+      "type": "integer",
+      "auto": "Update manually if this seems wrong."
+    },
+    {
+      "key": "non_lep_present",
+      "section": "Insects",
+      "label": "Non-Lepidoptera present?",
       "type": "choice",
       "options": [
         {"value": "yes", "label": "Yes"},
         {"value": "no", "label": "No"},
-        {"value": "maybe", "label": "Maybe"}
+        {"value": "cant_tell", "label": "Can't tell"}
       ],
-      "help": "Your verdict after a close look. The sweep tag is shown with the observation."
+      "auto": "Update manually if this is incorrect."
     },
     {
-      "key": "substrate",
-      "label": "Puddling substrate",
+      "key": "non_lep_remarks",
+      "section": "Insects",
+      "label": "Non-Lep remarks",
+      "type": "text"
+    },
+    {
+      "key": "setting",
+      "section": "Setting and substrate",
+      "label": "Setting",
       "type": "multi",
       "options": [
-        {"value": "gravel", "label": "Gravel"},
-        {"value": "dung", "label": "Dung"},
-        {"value": "soil", "label": "Soil"},
-        {"value": "sand", "label": "Sand"},
-        {"value": "carcass", "label": "Carcass"},
-        {"value": "mud", "label": "Mud"},
-        {"value": "shoes_socks", "label": "Shoes/socks"},
-        {"value": "other_clothing", "label": "Other clothing"},
-        {"value": "green_vegetation", "label": "Green vegetation"},
-        {"value": "wood", "label": "Wood"},
-        {"value": "human_body", "label": "Human body (hair, skin, etc.)"},
-        {"value": "rock", "label": "Rock (bare)"},
-        {"value": "pavement", "label": "Pavement/road"},
+        {"value": "stream_bank", "label": "Stream or river bank"},
+        {"value": "seep", "label": "Seep, spring, or wet rock face"},
+        {"value": "trail", "label": "Trail"},
+        {"value": "road", "label": "Road (paved or unpaved)"},
+        {"value": "parking", "label": "Parking area or pullout"},
+        {"value": "campsite", "label": "Campsite or picnic area"},
+        {"value": "structure", "label": "Building or bridge"},
+        {"value": "field", "label": "Field or meadow"},
+        {"value": "forest", "label": "Forest, off trail"},
         {"value": "other", "label": "Other"},
         {"value": "cant_tell", "label": "Can't tell"}
       ],
-      "help": "Tick every substrate the insects are on."
+      "help": "Where is this puddle located? Check all that apply."
+    },
+    {
+      "key": "substrate",
+      "section": "Setting and substrate",
+      "label": "Puddling substrate",
+      "type": "multi",
+      "primary_key": "substrate_primary",
+      "options": [
+        {"value": "soil", "label": "Soil", "group": "Ground"},
+        {"value": "mud", "label": "Mud", "group": "Ground"},
+        {"value": "sand", "label": "Sand", "group": "Ground"},
+        {"value": "gravel", "label": "Gravel", "group": "Ground"},
+        {"value": "rock", "label": "Rock (bare)", "group": "Ground"},
+        {"value": "leaf_litter", "label": "Leaf litter", "group": "Ground"},
+        {"value": "ash", "label": "Ash or charcoal", "group": "Ground"},
+        {"value": "dung", "label": "Dung", "group": "Organic"},
+        {"value": "carcass", "label": "Carcass", "group": "Organic"},
+        {"value": "green_vegetation", "label": "Green vegetation", "group": "Organic"},
+        {"value": "wood", "label": "Wood", "group": "Organic"},
+        {"value": "pavement", "label": "Pavement (asphalt, concrete)", "group": "People"},
+        {"value": "shoes_socks", "label": "Shoes/socks", "group": "People"},
+        {"value": "other_clothing", "label": "Other clothing", "group": "People"},
+        {"value": "gear", "label": "Gear (packs, poles, vehicles)", "group": "People"},
+        {"value": "human_body", "label": "Human body (hair, skin, etc.)", "group": "People"},
+        {"value": "other", "label": "Other", "group": "Other"},
+        {"value": "cant_tell", "label": "Can't tell", "group": "Other"}
+      ],
+      "help": "What's the substrate underlying this puddle? Check all that apply. Use the ☆ to mark one as the primary substrate."
     },
     {
       "key": "substrate_primary",
-      "label": "Main substrate",
+      "section": "Setting and substrate",
+      "label": "Primary substrate",
       "type": "choice",
       "options_from": "substrate",
-      "help": "The one most of the insects are on."
+      "shown_with": "substrate",
+      "auto": "Filled in when only one substrate is ticked."
     },
     {
       "key": "substrate_wet",
+      "section": "Setting and substrate",
       "label": "Does the substrate look wet?",
       "type": "choice",
       "options": [
@@ -54,78 +123,41 @@
       ]
     },
     {
+      "key": "substrate_remarks",
+      "section": "Setting and substrate",
+      "label": "Setting and substrate remarks",
+      "type": "text",
+      "help": "Anything the choices don't capture, including what \"Other\" is."
+    },
+    {
       "key": "proboscis_extended",
-      "label": "Proboscis extended?",
+      "section": "Behavior and photos",
+      "label": "Proboscis or tongue extended?",
       "type": "choice",
       "options": [
         {"value": "yes", "label": "Yes"},
         {"value": "no", "label": "No"},
         {"value": "cant_tell", "label": "Can't tell"}
       ],
-      "help": "Yes if any individual's proboscis touches or reaches toward the substrate."
-    },
-    {
-      "key": "substrate_remarks",
-      "label": "Substrate remarks",
-      "type": "text"
-    },
-    {
-      "key": "individuals",
-      "label": "Number of individuals",
-      "type": "integer",
-      "help": "The most visible in any one photo."
-    },
-    {
-      "key": "individuals_minimum",
-      "label": "Count is a minimum (some out of frame or hidden)",
-      "type": "boolean"
-    },
-    {
-      "key": "individuals_reported",
-      "label": "Count reported by the observer",
-      "type": "integer",
-      "help": "Only if the description or a comment gives one."
-    },
-    {
-      "key": "species",
-      "label": "Puddling species",
-      "type": "taxa",
-      "help": "One row per taxon, at whatever rank you can reach, with the count for that taxon. Associated observations add their taxa here."
-    },
-    {
-      "key": "species_count",
-      "label": "Number of species in puddle",
-      "type": "integer"
-    },
-    {
-      "key": "non_lep_present",
-      "label": "Non-Lepidoptera present?",
-      "type": "choice",
-      "options": [
-        {"value": "yes", "label": "Yes"},
-        {"value": "no", "label": "No"},
-        {"value": "cant_tell", "label": "Can't tell"}
-      ]
-    },
-    {
-      "key": "non_lep_remarks",
-      "label": "Non-Lep remarks",
-      "type": "text"
-    },
-    {
-      "key": "associated_observations",
-      "label": "Associated observations",
-      "type": "observations",
-      "help": "Other iNat observations of the same puddle: paste URLs or IDs, or search nearby. Their taxa go into Puddling species, and any that are in the sample leave the To annotate list."
+      "help": "Is any individual's proboscis or tongue touching the substrate? Is it licking something?"
     },
     {
       "key": "puddling_photos",
+      "section": "Behavior and photos",
       "label": "Photos showing puddling",
       "type": "photos",
-      "help": "Tick the photos the annotation is based on."
+      "help": "Which photos show puddling behavior?"
+    },
+    {
+      "key": "remarks",
+      "section": "Wrap-up",
+      "label": "Remarks",
+      "type": "text",
+      "help": "Anything else, including a count the observer gives in the description or comments."
     },
     {
       "key": "confidence",
+      "section": "Wrap-up",
       "label": "Confidence in this annotation",
       "type": "choice",
       "options": [
@@ -135,9 +167,16 @@
       ]
     },
     {
-      "key": "remarks",
-      "label": "Remarks",
-      "type": "text"
+      "key": "puddling",
+      "section": "Wrap-up",
+      "label": "Does this observation depict puddling behavior?",
+      "type": "choice",
+      "options": [
+        {"value": "yes", "label": "Yes"},
+        {"value": "no", "label": "No"},
+        {"value": "maybe", "label": "Maybe"}
+      ],
+      "auto": "Auto-filled based on your choices above. Manually change if you feel this is incorrect."
     }
   ]
 }

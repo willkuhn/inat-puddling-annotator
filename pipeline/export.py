@@ -6,7 +6,7 @@
 Output is deterministic (sorted, no export timestamp), so re-running with no new edits changes nothing.
 Files:
   annotations.csv    one row per observation in the sample, annotated or not
-  species.csv        one row per taxon listed in a puddle
+  species.csv        one row per taxon (or unidentified label) listed in a puddle
   associations.csv   one row per associated observation
   history.jsonl      every saved change, with who and when
   notes.csv          the discussion notes
@@ -105,6 +105,8 @@ def annotation_rows(form, observations, annotations, notes, names):
         }
         for field in form["fields"]:
             row[field["key"]] = flatten_answer(field, answers.get(field["key"]))
+        # Fields the form fills in (form.json "auto") that the annotator set by hand instead.
+        row["set_by_annotator"] = "; ".join(answers.get("set_by_annotator") or [])
         yield row
 
 
@@ -119,6 +121,7 @@ def species_rows(annotations):
                 "common_name": t.get("common_name"),
                 "is_lepidoptera": t.get("is_lepidoptera"),
                 "count": t.get("count"),
+                "free_text": bool(t.get("free_text")),
                 "from_observations": "; ".join(map(str, t.get("from_observations") or [])),
             }
 
@@ -168,11 +171,11 @@ def export(db, out_dir, form):
     snapshots = db.select_all("snapshots", select="id,retrieved_at")
 
     out_dir.mkdir(parents=True, exist_ok=True)
-    columns = OBS_COLUMNS + META_COLUMNS + [f["key"] for f in form["fields"]]
+    columns = OBS_COLUMNS + META_COLUMNS + [f["key"] for f in form["fields"]] + ["set_by_annotator"]
     write_csv(out_dir / "annotations.csv", annotation_rows(form, observations, annotations, notes, names), columns)
     write_csv(out_dir / "species.csv", species_rows(annotations),
               ["observation_id", "taxon_id", "taxon_name", "taxon_rank", "common_name", "is_lepidoptera", "count",
-               "from_observations"])
+               "free_text", "from_observations"])
     write_csv(out_dir / "associations.csv", association_rows(annotations), ["observation_id", "associated_observation_id"])
     write_csv(out_dir / "notes.csv",
               ({"id": n["id"], "observation_id": n["observation_id"], "author": names.get(n["author"], n["author"]),

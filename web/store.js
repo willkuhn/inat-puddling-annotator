@@ -53,6 +53,11 @@ export class SupabaseStore {
     if (error) throw error;
   }
 
+  async verifyCode(email, token) {
+    const { error } = await this.sb.auth.verifyOtp({ email, token, type: "email" });
+    if (error) throw error;
+  }
+
   async signOut() {
     await this.sb.auth.signOut();
   }

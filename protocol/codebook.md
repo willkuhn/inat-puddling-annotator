@@ -1,6 +1,6 @@
 # Puddling annotation codebook
 
-**Form version 0.2 (draft).** Every saved annotation records the form version it was made with. When a
+**Form version 0.3 (draft).** Every saved annotation records the form version it was made with. When a
 definition below changes, raise the version in `web/form.json` and add a line to the change log at the end.
 
 ## What is in the sample
@@ -34,93 +34,148 @@ Tags added by anyone else are left out. Each intake run is saved as a dated snap
 
 ## Fields
 
-### Puddling?
-Your verdict after a close look: **yes**, **no**, or **maybe**. This can differ from the sweep tag.
-Puddling here means an insect appears to be taking up salts or minerals from a substrate (field 23279's
-definition), not drinking nectar or resting.
-*Open question:* should "maybe" observations be fully annotated, or only the verdict?
+The form is in five parts, in the order you'd fill it in: the same puddle, the insects, the setting and
+substrate, behavior and photos, and a wrap-up.
 
-### Puddling substrate
-Tick every substrate the insects are on. Use **can't tell** when the substrate is not visible or not
-identifiable. Use **other** and describe it in Substrate remarks.
+**Filled in by the form.** Some fields fill themselves in from other answers, marked "auto" on the page:
+Number of individuals, Number of species, Non-Lepidoptera present?, Primary substrate, and the puddling
+verdict.
+You can change any of them. A changed one is marked "set by you", keeps your value even when the other
+answers change, and is listed in the export's `set_by_annotator` column. Each rule is given below.
+
+### Same puddle
+
+#### Associated observations
+Other iNaturalist observations of the same puddle at the same time, by anyone. The page can search for
+observations on the same date within 50, 100 or 250 m (GPS error is often larger than 50 m); add only
+those that show the same puddle. Each one's current iNat taxon goes into Puddling species (marked "from"
+that observation), and any that are in the sample are covered (see Workflow rules). The page warns when
+one is from a different day or more than 250 m away.
+
+### Insects
+
+#### Puddling species
+One row per taxon, using the iNaturalist taxon lookup, at the finest rank you are confident in, with the
+count of individuals of that taxon (most in any one photo). Coarse ranks are fine, such as Lepidoptera or
+Hymenoptera. Include the observation's own taxon if it is in the puddle. Taxa from associated
+observations arrive with the count blank; correct the rank or remove the row if the photos say otherwise.
+
+For something countable that can't be put to any taxon, type a short label (such as "small brown moth")
+and choose **Add as unidentified**. These rows go at the end of the list, have no taxon ID, and say
+whether they are Lepidoptera (Lep, non-Lep, or can't tell).
+
+#### Number of individuals
+*Filled in:* the sum of the counts in Puddling species (rows without a count add nothing).
+Change it when the sum is wrong, for example when the taxa's highest counts come from different photos
+of the same individuals. Count all insects in the puddle, not only Lepidoptera.
+
+#### Count is a minimum
+Tick when individuals are cut off by the frame, hidden, or too dense to count exactly.
+
+#### Number of species in puddle
+*Filled in:* the number of rows in Puddling species, unidentified rows included.
+Change it to your best estimate of how many species are present when that differs, such as two rows at
+genus rank that could be one species. It can't be smaller than the number of species-rank rows.
+
+#### Non-Lepidoptera present?
+*Filled in:* **Yes** if any row is non-Lepidoptera; otherwise **Can't tell** if an unidentified row might
+be; otherwise **No**. Add non-Lepidoptera to Puddling species when you can identify them at any rank.
+
+#### Non-Lep remarks
+What the non-Lepidoptera are or are doing.
+
+### Setting and substrate
+
+#### Setting
+Where the puddle is: the place, as opposed to the material the insects are on. Tick more than one when
+they overlap, such as a trail crossing a stream or a road along one. A gravel road is Setting **Road**
+with substrate **Gravel**; a paved one is Road with **Pavement**.
 
 | Value | Use for |
 |---|---|
-| Gravel | Loose stones, mostly pea-sized to fist-sized |
-| Dung | Feces of any animal |
-| Soil | Bare earth, dry or damp, not mud |
-| Sand | Sand, including stream-side sand bars |
-| Carcass | Dead animals or their fluids |
-| Mud | Wet, soft soil |
-| Shoes/socks | Footwear and socks, worn or not |
-| Other clothing | Clothing other than shoes and socks; hats, packs and gear go under Other |
-| Green vegetation | Living leaves or stems |
-| Wood | Logs, boards, bark, dead wood |
-| Human body | Skin, hair, and so on |
-| Rock (bare) | Bedrock or large stones, not gravel |
-| Pavement/road | Asphalt, concrete, packed road surface |
-| Other | Anything else (describe it in Substrate remarks) |
-| Can't tell | Substrate not visible or not identifiable |
+| Stream or river bank | Banks, sand bars, and rocks in or beside flowing water |
+| Seep, spring, or wet rock face | Water seeping from the ground or a road cut, away from a stream |
+| Trail | A hiking or horse trail, including its edges |
+| Road (paved or unpaved) | A road surface or its shoulder |
+| Parking area or pullout | Parking lots and roadside pullouts |
+| Campsite or picnic area | Campgrounds, backcountry sites, picnic areas, fire rings |
+| Building or bridge | On or beside a building, bridge, wall, or other structure |
+| Field or meadow | Open, grassy ground, such as Cades Cove fields |
+| Forest, off trail | Under the forest canopy, away from trails and roads |
+| Other | Anything else (describe it in remarks) |
+| Can't tell | The photos don't show enough of the surroundings |
 
-*To settle:* where a gravel road ends and pavement/road begins.
+#### Puddling substrate and primary substrate
+Tick every substrate the insects are on, then mark the **primary** one (the one most of the insects are
+on) with ☆. *Filled in:* when only one substrate is ticked, it is the primary. Use **can't tell** when the
+substrate is not visible or not identifiable, and **other** with a description in Substrate remarks.
 
-### Main substrate
-The one substrate most of the insects are on. Must be one of the ticked substrates.
+| Group | Value | Use for |
+|---|---|---|
+| Ground | Soil | Bare earth, dry or damp, not mud |
+| | Mud | Saturated, soft soil. Damp but firm soil is Soil, with wet = Yes |
+| | Sand | Sand, including stream-side sand bars |
+| | Gravel | Loose stones, mostly pea-sized to fist-sized |
+| | Rock (bare) | Bedrock or large stones, not gravel |
+| | Leaf litter | Dead leaves on the ground |
+| | Ash or charcoal | Fire rings, burned wood, burned ground |
+| Organic | Dung | Feces of any animal |
+| | Carcass | Dead animals or their fluids |
+| | Green vegetation | Living leaves or stems |
+| | Wood | Logs, boards, bark, dead wood |
+| People | Pavement | Asphalt or concrete. A packed dirt or gravel road is Soil or Gravel (Setting: Road) |
+| | Shoes/socks | Footwear and socks, worn or not |
+| | Other clothing | Clothing other than shoes and socks, including hats |
+| | Gear | Packs, trekking poles, bikes, vehicles, and other equipment |
+| | Human body | Skin, hair, and so on |
+| Other | Other | Anything else (describe it in Substrate remarks) |
+| | Can't tell | Substrate not visible or not identifiable |
 
-### Does the substrate look wet?
+#### Does the substrate look wet?
 **Yes** for visible moisture, sheen, or dark wet patches. **No** for visibly dry. **Can't tell** otherwise.
 Recorded because wet patches on otherwise dry ground may indicate urine.
 
-### Proboscis extended?
-**Yes** if any individual's proboscis touches or reaches toward the substrate. **Can't tell** when no
-proboscis is visible clearly enough to judge.
+#### Setting and substrate remarks
+Anything about the setting or substrate the choices don't capture, including what "Other" is (the page
+warns when Other is ticked and this is empty).
 
-### Substrate remarks
-Anything about the substrate the choices don't capture.
+### Behavior and photos
 
-### Number of individuals
-The most individuals visible in any **one** photo, counting all insects in the puddle (not only
-Lepidoptera). Don't add counts across photos, since the same individuals are often photographed again.
+#### Proboscis or tongue extended?
+**Yes** if any individual's proboscis or tongue is touching the substrate, as when it is licking it.
+**Can't tell** when no mouthparts are visible clearly enough to judge.
 
-### Count is a minimum
-Tick when individuals are cut off by the frame, hidden, or too dense to count exactly.
-
-### Count reported by the observer
-Only if the description or a comment gives a number. Leave empty otherwise.
-
-### Puddling species
-Adding an associated observation adds its current iNat taxon here automatically (marked "from" that
-observation), with the count left blank; correct the rank or remove it if the photos say otherwise.
-Otherwise, one row per taxon, using the iNaturalist taxon lookup, at the finest rank you are confident in. Give the
-count of individuals of that taxon (most in any one photo). Unidentifiable insects can go in at a coarse
-rank, such as Lepidoptera or Hymenoptera. Include the observation's own taxon if it is in the puddle.
-
-### Number of species in puddle
-Your best estimate of how many species are present, including any you couldn't identify. It can be larger
-than the number of species-rank rows, but not smaller.
-
-### Non-Lepidoptera present?
-Any non-Lepidoptera in the puddle. Add them to Puddling species when you can identify them at any rank.
-
-### Non-Lep remarks
-What the non-Lepidoptera are or are doing.
-
-### Associated observations
-Other iNaturalist observations of the same puddle at the same time, by anyone. The page can search for
-observations on the same date within 50, 100 or 250 m (GPS error is often larger than 50 m); add only
-those that show the same puddle.
-
-### Photos showing puddling
+#### Photos showing puddling
 The photo numbers (in the observation's order) that the annotation is based on.
 
-### Confidence
+### Wrap-up
+
+#### Remarks
+Anything else. A count the observer gives in the description or a comment goes here (the description and
+comments are shown beside the photos).
+
+#### Confidence
 **High**, **medium**, or **low**: how sure you are of this annotation overall, given the photos.
 
-### Remarks
-Anything else.
+#### Does this observation depict puddling behavior?
+Key `puddling`. Your verdict after a close look: **yes**, **no**, or **maybe**. This can differ from the sweep tag.
+Puddling here means an insect appears to be taking up salts or minerals from a substrate (field 23279's
+definition), not drinking nectar or resting. *Filled in:* **Yes** once any substrate is ticked, any row is
+in Puddling species, or Proboscis or tongue extended is Yes. Otherwise choose No or Maybe.
+*Open question:* should "maybe" observations be fully annotated, or only the verdict?
 
 ## Change log
 
 - 0.1 (2026-11-27): first draft, from the field list agreed in planning.
 - 0.2 (2026-11-27): associated observations add their taxa to Puddling species and cover observations
   in the sample (taking them out of To annotate). Species rows can carry `from_observations`.
+- 0.3 (2026-11-28): fields reordered into five parts, with Puddling? last. Puddling?, Number of
+  individuals, Number of species, Non-Lepidoptera present? and Primary substrate fill themselves in
+  (overrides listed in `set_by_annotator`). "Main substrate" renamed Primary substrate and picked on the
+  substrate list. Leaf litter added; substrates grouped. Puddling species takes unidentified rows
+  (`free_text`). Number of individuals is now the sum of the species counts, not the most in one photo.
+  New Setting field (where the puddle is). Substrates Ash or charcoal and Gear added; Pavement/road
+  renamed Pavement, since roads now go under Setting. Proboscis extended became Proboscis or tongue
+  extended, meaning touching the substrate (no longer "or reaching toward"). Puddling? is now labeled
+  "Does this observation depict puddling behavior?". Help text rewritten by Will.
+  "Count reported by the observer" removed (use Remarks). Annotations made with 0.1 and 0.2 were cleared.

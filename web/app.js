@@ -110,6 +110,107 @@ function message(text, kind = "info") {
   return h("div", { class: `banner ${kind}` }, text);
 }
 
+// iNat descriptions may hold simple HTML; show them as plain text, keeping line breaks.
+function plainText(html) {
+  const marked = String(html).replace(/<br\s*\/?>/gi, "\n").replace(/<\/p>\s*/gi, "\n\n");
+  return (new DOMParser().parseFromString(marked, "text/html").body.textContent || "").trim();
+}
+
+// Unidentified (free-text) rows stay at the end of Puddling species.
+function withTaxonRow(rows, row) {
+  const i = rows.findIndex((x) => x.free_text);
+  return i < 0 || row.free_text ? [...rows, row] : [...rows.slice(0, i), row, ...rows.slice(i)];
+}
+
+// ---------- fields the form fills in ----------
+// Each rule gives a field's value from the other answers (null when there's nothing to go on). A field
+// the annotator sets by hand is listed in answers.set_by_annotator and keeps their value. form.json marks
+// these fields with "auto", which holds the rule in words.
+
+const AUTO_RULES = {
+  individuals: (a) => {
+    const counted = (a.species || []).filter((t) => t.count);
+    return counted.length ? counted.reduce((sum, t) => sum + t.count, 0) : null;
+  },
+  species_count: (a) => (a.species || []).length || null,
+  non_lep_present: (a) => {
+    const rows = a.species || [];
+    if (!rows.length) return null;
+    if (rows.some((t) => t.is_lepidoptera === false)) return "yes";
+    if (rows.some((t) => t.is_lepidoptera == null)) return "cant_tell";
+    return "no";
+  },
+  substrate_primary: (a) => ((a.substrate || []).length === 1 ? a.substrate[0] : null),
+  puddling: (a) => ((a.substrate || []).length || (a.species || []).length || a.proboscis_extended === "yes" ? "yes" : null),
+};
+let autoRules = {};
+
+const isManual = (key) => (current.answers.set_by_annotator || []).includes(key);
+
+function markManual(key, on) {
+  const set = new Set(current.answers.set_by_annotator || []);
+  if (on) set.add(key);
+  else set.delete(key);
+  if (set.size) current.answers.set_by_annotator = [...set].sort();
+  else delete current.answers.set_by_annotator;
+}
+
+function applyAuto() {
+  for (const [key, rule] of Object.entries(autoRules)) {
+    if (isManual(key)) continue;
+    const v = rule(current.answers);
+    if (v == null) delete current.answers[key];
+    else current.answers[key] = v;
+  }
+}
+
+function autoDetail(key) {
+  if (key !== "individuals") return "";
+  const n = (current.answers.species || []).filter((t) => !t.count).length;
+  return n ? ` ${n} row${n === 1 ? " has" : "s have"} no count yet.` : "";
+}
+
+// Redraw the automatic fields whose value, state or suggestion changed.
+function redrawAuto() {
+  for (const [key, rule] of Object.entries(autoRules)) {
+    const sig = JSON.stringify([current.answers[key] ?? null, isManual(key), rule(current.answers), autoDetail(key)]);
+    if (current.autoSigs[key] === sig) continue;
+    current.autoSigs[key] = sig;
+    current.redraw[key]?.();
+  }
+}
+
+function useAuto(key) {
+  markManual(key, false);
+  applyAuto();
+  redrawAuto();
+  refresh();
+}
+
+// The line under an automatic field: what fills it, or that the annotator set it.
+// Help text may mark scientific names *like this* to set them in italics.
+function helpText(text) {
+  return text.split(/\*([^*]+)\*/).map((part, i) => (i % 2 ? h("em", {}, part) : part));
+}
+
+function autoNote(f) {
+  const el = h("p", { class: "help auto-note" });
+  const draw = () => {
+    const value = current.answers[f.key] ?? null;
+    const auto = autoRules[f.key](current.answers);
+    if (auto == null) {
+      return isManual(f.key) && value != null
+        ? fill(el, h("span", { class: "tag manual" }, "set by you"), f.auto)
+        : fill(el, f.auto, autoDetail(f.key));
+    }
+    if (!isManual(f.key)) return fill(el, h("span", { class: "tag auto" }, "auto"), f.auto, autoDetail(f.key));
+    if (JSON.stringify(auto) === JSON.stringify(value)) return fill(el, h("span", { class: "tag manual" }, "set by you"), f.auto);
+    return fill(el, h("span", { class: "tag manual" }, "set by you"), `Auto-value is ${formatAnswer(f, auto)}. `,
+      h("button", { type: "button", class: "link", onclick: () => useAuto(f.key) }, `Use ${formatAnswer(f, auto)}`));
+  };
+  return { el, draw };
+}
+
 // ---------- start-up and sign-in ----------
 
 async function start() {
@@ -118,6 +219,7 @@ async function start() {
   } catch (err) {
     return showError(err);
   }
+  autoRules = Object.fromEntries(form.fields.filter((f) => f.auto && AUTO_RULES[f.key]).map((f) => [f.key, AUTO_RULES[f.key]]));
   const hashParams = new URLSearchParams(location.hash.replace(/^#\/?/, ""));
   const authError = hashParams.get("error_description");
   const isDemo = new URLSearchParams(location.search).has("demo");
@@ -157,19 +259,28 @@ function showNotConfigured() {
   );
 }
 
-function showSignIn(error) {
-  const email = h("input", { type: "email", required: true, placeholder: "you@example.org", autocomplete: "email" });
+// Supabase's error messages, in words an annotator can act on.
+function signInProblem(err) {
+  const text = err?.message || String(err);
+  if (/signups? not allowed|user not found/i.test(text)) return "That email isn't on the annotator list. Ask Will to add it.";
+  if (/rate limit/i.test(text)) return "Too many sign-in emails were sent in the last hour. Try again later.";
+  if (/expired|invalid/i.test(text)) return "That code is wrong or has expired. Check it, or send a new one.";
+  return text;
+}
+
+function showSignIn(error, address = "") {
+  const email = h("input", { type: "email", required: true, placeholder: "you@example.org", autocomplete: "email", value: address });
   const status = h("p", { class: "muted" });
-  const button = h("button", { type: "submit", class: "primary" }, "Email me a sign-in link");
+  const button = h("button", { type: "submit", class: "primary" }, "Email me a sign-in code");
   const submit = async (e) => {
     e.preventDefault();
     button.disabled = true;
     status.textContent = "Sending…";
     try {
       await store.signIn(email.value.trim());
-      status.textContent = "Check your email and open the link in this browser.";
+      showCodeEntry(email.value.trim());
     } catch (err) {
-      status.textContent = `Couldn't send the link: ${err.message}`;
+      status.textContent = signInProblem(err);
       button.disabled = false;
     }
   };
@@ -177,13 +288,50 @@ function showSignIn(error) {
     h("form", { class: "card narrow", onsubmit: submit },
       h("h1", {}, "Sign in"),
       error && message(`Sign-in failed: ${error}`, "warn"),
-      h("p", {}, "Only invited annotators can sign in."),
+      h("p", {}, "Enter the email address you were added with, and we'll email you a sign-in code."),
       h("label", { class: "stack" }, "Email", email),
       button,
       status,
     ),
   );
   email.focus();
+}
+
+function showCodeEntry(address) {
+  const code = h("input", { type: "text", inputmode: "numeric", autocomplete: "one-time-code", required: true, maxlength: 12, class: "code-input" });
+  const status = h("p", { class: "muted" });
+  const button = h("button", { type: "submit", class: "primary" }, "Sign in");
+  const submit = async (e) => {
+    e.preventDefault();
+    const token = code.value.replace(/\D/g, "");
+    if (token.length < 6) {
+      status.textContent = "Enter the whole code from the email.";
+      return;
+    }
+    button.disabled = true;
+    status.textContent = "Checking…";
+    try {
+      await store.verifyCode(address, token);
+      location.reload();
+    } catch (err) {
+      status.textContent = signInProblem(err);
+      button.disabled = false;
+      code.select();
+    }
+  };
+  app.replaceChildren(
+    h("form", { class: "card narrow", onsubmit: submit },
+      h("h1", {}, "Enter your code"),
+      h("p", {}, "We emailed a sign-in code to ", h("strong", {}, address), ". It can take a minute to arrive; check your spam folder if it doesn't."),
+      h("label", { class: "stack" }, "Code", code),
+      button,
+      status,
+      h("p", { class: "help" },
+        "You'll stay signed in on this browser. ",
+        h("button", { type: "button", class: "link", onclick: () => showSignIn(null, address) }, "Use a different email or send a new code")),
+    ),
+  );
+  code.focus();
 }
 
 function showNotAnnotator(email) {
@@ -405,14 +553,19 @@ async function showObservation(id, keepPhoto = false) {
     photoIndex,
     problem: null,
   };
+  applyAuto();
   const t = data.observation.record.taxon;
   document.title = `${id}${t ? ` · ${t.name}` : ""} · Puddling annotator`;
   renderObservation();
 }
 
+// An answer from the annotator. Setting an automatic field by hand stops the form filling it in.
 function setAnswer(key, value) {
+  if (autoRules[key]) markManual(key, true);
   if (value === undefined || value === null || value === "" || (Array.isArray(value) && !value.length)) delete current.answers[key];
   else current.answers[key] = value;
+  applyAuto();
+  redrawAuto();
   refresh();
 }
 
@@ -433,6 +586,20 @@ function renderObservation() {
   current.actions = h("div", { class: "actions" });
   current.problemBox = h("div");
 
+  current.redraw = {};
+  current.autoSigs = {};
+  const blocks = [];
+  let section = null;
+  for (const f of form.fields) {
+    if (f.shown_with) continue;
+    if (f.section && f.section !== section) {
+      section = f.section;
+      blocks.push(h("h2", { class: "form-section" }, section));
+    }
+    blocks.push(fieldBlock(f, rec));
+  }
+  redrawAuto();
+
   const coveredBy = queueRows.find((r) => r.id === current.id)?.covered_by || [];
   const right = h("div", { class: "obs-right" },
     current.statusLine,
@@ -442,9 +609,7 @@ function renderObservation() {
           ". It needs its own annotation only if it shows a different puddle.")
       : null,
     current.problemBox,
-    h("form", { class: "annotation", onsubmit: (e) => { e.preventDefault(); save(false); } },
-      form.fields.map((f) => fieldBlock(f, rec)),
-    ),
+    h("form", { class: "annotation", onsubmit: (e) => { e.preventDefault(); save(false); } }, blocks),
     current.warnings,
     current.actions,
     notesBlock(),
@@ -509,6 +674,8 @@ function factsBlock(rec, obs) {
     ? `${rec.latitude.toFixed(5)}, ${rec.longitude.toFixed(5)}${rec.positional_accuracy ? ` ± ${rec.positional_accuracy} m` : ""}`
     : "—";
   return h("div", { class: "facts" },
+    h("div", { class: "subsection description" }, h("h3", {}, "Description"),
+      rec.description ? h("p", { class: "pre" }, plainText(rec.description)) : h("p", { class: "muted" }, "None.")),
     h("dl", {},
       h("dt", {}, "Taxon"),
       h("dd", {}, t ? [taxonName(t.name, t.rank), t.preferred_common_name ? ` (${t.preferred_common_name})` : "", h("span", { class: "muted" }, ` ${t.rank}`)] : "Unknown"),
@@ -536,9 +703,8 @@ function factsBlock(rec, obs) {
     manual.length
       ? h("div", { class: "subsection" }, h("h3", {}, "Added by hand"), manual.map((m) => h("p", {}, m.reason || "No reason given", m.by ? h("span", { class: "muted" }, ` (${m.by})`) : "")))
       : null,
-    rec.description ? h("div", { class: "subsection" }, h("h3", {}, "Description"), h("p", { class: "pre" }, rec.description)) : null,
     otherComments.length
-      ? h("details", { class: "subsection" }, h("summary", {}, `Comments (${otherComments.length})`),
+      ? h("details", { class: "subsection", open: otherComments.length <= 3 }, h("summary", {}, `Comments (${otherComments.length})`),
           otherComments.map((c) => h("blockquote", {}, c.body, h("div", { class: "muted" }, `${c.user_login}, ${fmtDate(c.created_at)}`))))
       : null,
   );
@@ -549,7 +715,7 @@ function factsBlock(rec, obs) {
 function fieldBlock(f, rec) {
   const widget = {
     choice: () => (fieldOptions(f).length > 5 ? selectField(f) : choiceField(f)),
-    multi: () => multiField(f),
+    multi: () => (f.primary_key ? substrateField(f) : multiField(f)),
     integer: () => integerField(f),
     boolean: () => booleanField(f),
     text: () => textField(f),
@@ -558,24 +724,39 @@ function fieldBlock(f, rec) {
     photos: () => photosField(f, rec),
   }[f.type];
   if (f.type === "boolean") {
-    return h("div", { class: "field" }, widget(), f.help ? h("p", { class: "help" }, f.help) : null);
+    return h("div", { class: "field" }, widget(), f.help ? h("p", { class: "help" }, ...helpText(f.help)) : null);
+  }
+  const el = widget ? widget() : `Unknown field type ${f.type}`;
+  let note = null;
+  if (autoRules[f.key]) {
+    note = autoNote(f);
+    const drawWidget = current.redraw[f.key];
+    current.redraw[f.key] = () => { drawWidget?.(); note.draw(); };
+    note.draw();
   }
   return h("div", { class: "field" },
     h("div", { class: "label" }, f.label),
-    f.help ? h("p", { class: "help" }, f.help) : null,
-    widget ? widget() : `Unknown field type ${f.type}`,
+    f.help ? h("p", { class: "help" }, ...helpText(f.help)) : null,
+    el,
+    note?.el,
   );
 }
 
 function choiceField(f) {
   const wrap = h("div", { class: "seg", role: "group", "aria-label": f.label });
-  const draw = () => wrap.replaceChildren(...fieldOptions(f).map((o) =>
-    h("button", {
-      type: "button",
-      class: "seg-btn",
-      "aria-pressed": String(current.answers[f.key] === o.value),
-      onclick: () => { setAnswer(f.key, current.answers[f.key] === o.value ? undefined : o.value); draw(); },
-    }, o.label)));
+  const draw = () => {
+    const value = current.answers[f.key];
+    const auto = !!autoRules[f.key] && !isManual(f.key);
+    fill(wrap, fieldOptions(f).map((o) =>
+      h("button", {
+        type: "button",
+        class: `seg-btn${auto && value === o.value ? " auto" : ""}`,
+        "aria-pressed": String(value === o.value),
+        // Clicking a filled-in value confirms it; clicking your own choice again clears it.
+        onclick: () => { setAnswer(f.key, value === o.value && !auto ? undefined : o.value); draw(); },
+      }, o.label)));
+  };
+  current.redraw[f.key] = draw;
   draw();
   return wrap;
 }
@@ -584,7 +765,71 @@ function selectField(f) {
   const select = h("select", { onchange: () => setAnswer(f.key, select.value || undefined) },
     h("option", { value: "" }, "—"),
     fieldOptions(f).map((o) => h("option", { value: o.value, selected: current.answers[f.key] === o.value }, o.label)));
+  current.redraw[f.key] = () => { select.value = current.answers[f.key] || ""; };
   return select;
+}
+
+// Substrate ticks, each ticked one with a star to mark it as the primary substrate.
+function substrateField(f) {
+  const pf = form.fields.find((x) => x.key === f.primary_key);
+  const wrap = h("div", { class: "substrate" });
+  const note = autoRules[pf.key] ? autoNote(pf) : null;
+  const groups = [];
+  for (const o of fieldOptions(f)) {
+    const g = groups.find((x) => x.name === (o.group || ""));
+    if (g) g.options.push(o);
+    else groups.push({ name: o.group || "", options: [o] });
+  }
+  const chosen = () => current.answers[f.key] || [];
+
+  const toggle = (v, on) => {
+    const set = new Set(chosen());
+    if (on) set.add(v);
+    else set.delete(v);
+    if (!on && current.answers[pf.key] === v) {
+      // The primary was unticked: let the form choose again.
+      markManual(pf.key, false);
+      delete current.answers[pf.key];
+    }
+    setAnswer(f.key, fieldOptions(f).map((x) => x.value).filter((x) => set.has(x)));
+    draw();
+    wrap.querySelector(`input[data-value="${v}"]`)?.focus();
+  };
+
+  const pick = (v) => {
+    if (current.answers[pf.key] === v && isManual(pf.key)) useAuto(pf.key);
+    else setAnswer(pf.key, v);
+    draw();
+  };
+
+  const draw = () => {
+    const set = new Set(chosen());
+    const primary = current.answers[pf.key];
+    const auto = !!autoRules[pf.key] && !isManual(pf.key);
+    fill(wrap, groups.map((g) => h("div", { class: "opt-group" },
+      h("span", { class: "group-label" }, g.name),
+      h("div", { class: "checks" }, g.options.map((o) => {
+        const box = h("input", { type: "checkbox", checked: set.has(o.value), "data-value": o.value });
+        box.addEventListener("change", () => toggle(o.value, box.checked));
+        const isPrimary = primary === o.value;
+        return h("span", { class: "check-chip" },
+          h("label", {}, box, o.label),
+          set.has(o.value)
+            ? h("button", {
+                type: "button",
+                class: `star${isPrimary ? " on" : ""}${isPrimary && auto ? " auto" : ""}`,
+                "aria-pressed": String(isPrimary),
+                title: isPrimary ? `${pf.label}${auto ? " (the only one ticked)" : ""}` : `Make ${o.label} the ${pf.label.toLowerCase()}`,
+                onclick: () => pick(o.value),
+              }, isPrimary ? "★ Primary" : "☆")
+            : null);
+      })))));
+    note?.draw();
+  };
+  current.redraw[f.key] = draw;
+  current.redraw[pf.key] = draw;
+  draw();
+  return h("div", {}, wrap, note?.el);
 }
 
 function multiField(f) {
@@ -607,6 +852,12 @@ function integerField(f) {
     const n = Number.parseInt(input.value, 10);
     setAnswer(f.key, Number.isFinite(n) && n >= 0 ? n : undefined);
   });
+  const draw = () => {
+    if (document.activeElement !== input) input.value = current.answers[f.key] ?? "";
+    input.classList.toggle("auto", !!autoRules[f.key] && !isManual(f.key) && current.answers[f.key] != null);
+  };
+  current.redraw[f.key] = draw;
+  draw();
   return input;
 }
 
@@ -628,26 +879,46 @@ function taxaField(f, rec) {
   const list = () => current.answers[f.key] || [];
   const add = (t) => {
     if (list().some((x) => x.taxon_id === t.id)) return;
-    setAnswer(f.key, [...list(), {
+    setAnswer(f.key, withTaxonRow(list(), {
       taxon_id: t.id, name: t.name, rank: t.rank, common_name: t.preferred_common_name || null,
       is_lepidoptera: isLep(t), count: null,
-    }]);
+    }));
     draw();
+  };
+  // Something countable that can't be put to a taxon, such as "small brown moth".
+  const addText = (name) => {
+    if (list().some((x) => x.free_text && x.name.toLowerCase() === name.toLowerCase())) return;
+    setAnswer(f.key, withTaxonRow(list(), {
+      taxon_id: null, name, rank: null, common_name: null, is_lepidoptera: null, count: null, free_text: true,
+    }));
+    draw();
+  };
+  const update = (i, patch) => {
+    const next = clone(list());
+    Object.assign(next[i], patch);
+    setAnswer(f.key, next);
+  };
+  const lepChoice = (t, i) => {
+    const select = h("select", { class: "small", "aria-label": `Is "${t.name}" a lepidopteran?` },
+      [["", "Lep? can't tell"], ["yes", "Lep"], ["no", "non-Lep"]].map(([v, l]) =>
+        h("option", { value: v, selected: (t.is_lepidoptera == null ? "" : t.is_lepidoptera ? "yes" : "no") === v }, l)));
+    select.addEventListener("change", () => update(i, { is_lepidoptera: select.value === "" ? null : select.value === "yes" }));
+    return select;
   };
   const draw = () => {
     rows.replaceChildren(...list().map((t, i) => {
       const count = h("input", { type: "number", min: 1, step: 1, value: t.count ?? "", "aria-label": `Count of ${t.name}`, placeholder: "count" });
       count.addEventListener("input", () => {
         const n = Number.parseInt(count.value, 10);
-        const next = clone(list());
-        next[i].count = Number.isFinite(n) && n > 0 ? n : null;
-        setAnswer(f.key, next);
+        update(i, { count: Number.isFinite(n) && n > 0 ? n : null });
       });
-      return h("div", { class: "taxon-row" },
-        h("span", { class: "taxon-label" }, taxonName(t.name, t.rank), t.common_name ? h("span", { class: "muted" }, ` ${t.common_name}`) : "",
-          h("span", { class: "muted" }, ` · ${t.rank}`),
-          t.from_observations?.length ? h("span", { class: "muted" }, ` · from ${t.from_observations.join(", ")}`) : ""),
-        h("span", { class: `badge ${t.is_lepidoptera ? "" : "discuss"}` }, t.is_lepidoptera ? "Lep" : "non-Lep"),
+      return h("div", { class: `taxon-row${t.free_text ? " free" : ""}` },
+        t.free_text
+          ? h("span", { class: "taxon-label" }, `“${t.name}”`, h("span", { class: "muted" }, " · unidentified"))
+          : h("span", { class: "taxon-label" }, taxonName(t.name, t.rank), t.common_name ? h("span", { class: "muted" }, ` ${t.common_name}`) : "",
+              h("span", { class: "muted" }, ` · ${t.rank}`),
+              t.from_observations?.length ? h("span", { class: "muted" }, ` · from ${t.from_observations.join(", ")}`) : ""),
+        t.free_text ? lepChoice(t, i) : h("span", { class: `badge ${t.is_lepidoptera ? "" : "discuss"}` }, t.is_lepidoptera ? "Lep" : "non-Lep"),
         count,
         h("button", { type: "button", class: "link", onclick: () => { setAnswer(f.key, list().filter((_, j) => j !== i)); draw(); }, "aria-label": `Remove ${t.name}` }, "Remove"),
       );
@@ -656,52 +927,62 @@ function taxaField(f, rec) {
   };
   current.redrawSpecies = draw;
 
-  const input = h("input", { type: "search", placeholder: "Add a taxon: start typing a name", autocomplete: "off", "aria-label": "Search taxa" });
+  const input = h("input", { type: "search", placeholder: "Add a taxon, or type a label for something unidentified", autocomplete: "off", "aria-label": "Search taxa" });
   const results = h("ul", { class: "ac", hidden: true });
-  let options = [];
+  // Taxa from iNat, then the typed text as an unidentified row.
+  let items = [];
+  let failed = "";
   let active = -1;
   let token = 0;
   let timer;
   const show = () => {
-    results.hidden = !options.length;
-    results.replaceChildren(...options.map((t, i) =>
-      h("li", { class: i === active ? "active" : "", onmousedown: (e) => { e.preventDefault(); pick(i); } },
-        taxonName(t.name, t.rank), t.preferred_common_name ? h("span", { class: "muted" }, ` ${t.preferred_common_name}`) : "",
-        h("span", { class: "muted" }, ` · ${t.rank}`), isLep(t) ? "" : h("span", { class: "badge discuss" }, "non-Lep"))));
+    results.hidden = !items.length && !failed;
+    fill(results,
+      failed ? h("li", { class: "muted" }, `Taxon lookup failed: ${failed}`) : null,
+      items.map((it, i) =>
+        h("li", { class: `${i === active ? "active" : ""}${it.text ? " free" : ""}`, onmousedown: (e) => { e.preventDefault(); pick(i); } },
+          it.text
+            ? [`Add “${it.text}” as unidentified`, h("span", { class: "muted" }, " · no taxon, give it a count")]
+            : [taxonName(it.taxon.name, it.taxon.rank), it.taxon.preferred_common_name ? h("span", { class: "muted" }, ` ${it.taxon.preferred_common_name}`) : "",
+                h("span", { class: "muted" }, ` · ${it.taxon.rank}`), isLep(it.taxon) ? "" : h("span", { class: "badge discuss" }, "non-Lep")])));
   };
+  const clear = () => { items = []; failed = ""; active = -1; show(); };
   const pick = (i) => {
-    if (!options[i]) return;
-    add(options[i]);
+    const it = items[i];
+    if (!it) return;
+    if (it.text) addText(it.text);
+    else add(it.taxon);
     input.value = "";
-    options = [];
-    show();
+    clear();
     input.focus();
   };
   input.addEventListener("input", () => {
     clearTimeout(timer);
     const q = input.value.trim();
-    if (q.length < 2) { options = []; show(); return; }
+    if (q.length < 2) { clear(); return; }
     timer = setTimeout(async () => {
       const mine = ++token;
       try {
         const found = await searchTaxa(q);
         if (mine !== token) return;
-        options = found;
-        active = found.length ? 0 : -1;
-        show();
+        items = [...found.map((taxon) => ({ taxon })), { text: q }];
+        failed = "";
       } catch (err) {
-        results.hidden = false;
-        results.replaceChildren(h("li", { class: "muted" }, `Lookup failed: ${err.message}`));
+        if (mine !== token) return;
+        items = [{ text: q }];
+        failed = err.message;
       }
+      active = 0;
+      show();
     }, 300);
   });
   input.addEventListener("keydown", (e) => {
-    if (e.key === "ArrowDown") { active = Math.min(active + 1, options.length - 1); show(); e.preventDefault(); }
+    if (e.key === "ArrowDown") { active = Math.min(active + 1, items.length - 1); show(); e.preventDefault(); }
     else if (e.key === "ArrowUp") { active = Math.max(active - 1, 0); show(); e.preventDefault(); }
     else if (e.key === "Enter") { e.preventDefault(); pick(active); }
-    else if (e.key === "Escape") { options = []; show(); }
+    else if (e.key === "Escape") { clear(); }
   });
-  input.addEventListener("blur", () => setTimeout(() => { options = []; show(); }, 150));
+  input.addEventListener("blur", () => setTimeout(clear, 150));
 
   const ownBtn = h("button", { type: "button", class: "small", onclick: () => add(rec.taxon) },
     rec.taxon ? ["Add this observation's taxon (", taxonName(rec.taxon.name, rec.taxon.rank), ")"] : "");
@@ -740,7 +1021,7 @@ function observationsField(f, rec) {
   // Each associated observation's taxon goes into Puddling species, noting where it came from.
   // The count is left for the annotator.
   const addSpeciesFrom = (ids) => {
-    const species = clone(current.answers.species || []);
+    let species = clone(current.answers.species || []);
     const added = [];
     for (const id of ids) {
       const t = obsCache.get(id)?.taxon;
@@ -749,7 +1030,7 @@ function observationsField(f, rec) {
       if (existing) {
         existing.from_observations = [...new Set([...(existing.from_observations || []), id])];
       } else {
-        species.push({
+        species = withTaxonRow(species, {
           taxon_id: t.id, name: t.name, rank: t.rank, common_name: t.preferred_common_name || null,
           is_lepidoptera: isLep(t), count: null, from_observations: [id],
         });
@@ -870,19 +1151,25 @@ function photosField(f, rec) {
 function checks(a, rec) {
   const out = [];
   const species = a.species || [];
-  if (a.substrate_primary && !(a.substrate || []).includes(a.substrate_primary)) {
-    out.push("The main substrate isn't ticked under Puddling substrate.");
+  const substrates = a.substrate || [];
+  if (a.substrate_primary && !substrates.includes(a.substrate_primary)) {
+    out.push("The primary substrate isn't ticked under Puddling substrate.");
   }
-  if (a.non_lep_present === "no" && species.some((t) => !t.is_lepidoptera)) {
-    out.push("Non-Lepidoptera present is No, but the species list has a non-Lepidoptera taxon.");
+  if (substrates.length > 1 && !a.substrate_primary) {
+    out.push("Several substrates are ticked: mark the primary one with ☆.");
+  }
+  if ((substrates.includes("other") || (a.setting || []).includes("other")) && !a.substrate_remarks) {
+    out.push("Other is checked: Use the Setting and substrate remarks to tell us about it.");
+  }
+  if (a.non_lep_present === "no" && species.some((t) => t.is_lepidoptera === false)) {
+    out.push("Non-Lepidoptera present is No, but the species list has a non-Lepidoptera row.");
   }
   const speciesLevel = new Set(species.filter((t) => SPECIES_RANKS.has(t.rank)).map((t) => t.taxon_id)).size;
   if (a.species_count != null && a.species_count < speciesLevel) {
     out.push(`Number of species (${a.species_count}) is lower than the ${speciesLevel} species-level taxa listed.`);
   }
-  const counted = species.reduce((sum, t) => sum + (t.count || 0), 0);
-  if (a.individuals != null && counted > a.individuals) {
-    out.push(`The species counts add up to ${counted}, more than the number of individuals (${a.individuals}).`);
+  if (a.puddling && a.puddling !== "yes" && AUTO_RULES.puddling(a) === "yes") {
+    out.push(`Puddling? is ${a.puddling === "no" ? "No" : "Maybe"}, but substrate, species or proboscis are filled in.`);
   }
   // An associated observation should be the same puddle: same day, close by.
   for (const id of a.associated_observations || []) {
@@ -950,7 +1237,7 @@ function refresh() {
     }, ann.needs_discussion ? "Clear discussion flag" : "Flag for discussion"));
   }
   if (current.dirty) {
-    buttons.push(h("button", { class: "link", disabled: busy, onclick: () => { current.answers = clone(ann?.answers || {}); renderObservation(); } }, "Undo changes"));
+    buttons.push(h("button", { class: "link", disabled: busy, onclick: () => { current.answers = clone(ann?.answers || {}); applyAuto(); renderObservation(); } }, "Undo changes"));
   }
   current.actions.replaceChildren(...buttons,
     h("p", { class: "help keys" }, "Skip leaves this observation as it is. Keys: Ctrl+S save · Ctrl+Enter save and next · ] skip · [ previous"));
@@ -1049,7 +1336,7 @@ function formatAnswer(f, v) {
     case "choice": return label(v);
     case "multi": return v.map(label).join(", ");
     case "boolean": return v ? "yes" : "no";
-    case "taxa": return v.map((t) => `${t.name}${t.count ? ` ×${t.count}` : ""}`).join(", ");
+    case "taxa": return v.map((t) => `${t.free_text ? `“${t.name}”` : t.name}${t.count ? ` ×${t.count}` : ""}`).join(", ");
     case "observations": return v.join(", ");
     case "photos": return v.map((n) => `#${n}`).join(", ");
     default: return String(v);
@@ -1068,7 +1355,16 @@ function historyBlock() {
       const b = after.answers?.[f.key];
       if (JSON.stringify(a) !== JSON.stringify(b)) lines.push(`${f.label}: ${formatAnswer(f, a)} → ${formatAnswer(f, b)}`);
     }
-    for (const k of keys) if (!form.fields.some((f) => f.key === k) && JSON.stringify(before.answers?.[k]) !== JSON.stringify(after.answers?.[k])) lines.push(`${k}: changed`);
+    const labelOf = (k) => form.fields.find((f) => f.key === k)?.label ?? k;
+    for (const k of keys) {
+      if (form.fields.some((f) => f.key === k) || JSON.stringify(before.answers?.[k]) === JSON.stringify(after.answers?.[k])) continue;
+      if (k === "set_by_annotator") {
+        const fmt = (v) => (v?.length ? v.map(labelOf).join(", ") : "—");
+        lines.push(`Set by hand: ${fmt(before.answers?.[k])} → ${fmt(after.answers?.[k])}`);
+      } else {
+        lines.push(`${k}: changed`);
+      }
+    }
     if (before.status && before.status !== after.status) lines.push(`Status: ${before.status} → ${after.status}`);
     if (!!before.needs_discussion !== !!after.needs_discussion && ev.action === "update") lines.push(after.needs_discussion ? "Flagged for discussion" : "Discussion flag cleared");
     if (before.form_version && before.form_version !== after.form_version) lines.push(`Form version: ${before.form_version} → ${after.form_version}`);

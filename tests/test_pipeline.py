@@ -101,6 +101,7 @@ def test_flatten_answers():
     assert flatten_answer(field("substrate"), ["gravel", "mud"]) == "gravel; mud"
     assert flatten_answer(field("individuals_minimum"), True) == "true"
     assert flatten_answer(field("species"), [{"name": "Papilio", "count": 3}, {"name": "Apis mellifera"}]) == "Papilio (3); Apis mellifera"
+    assert flatten_answer(field("species"), [{"name": "small brown moth", "count": 2, "free_text": True}]) == "small brown moth (2)"
     assert flatten_answer(field("associated_observations"), [11, 12]) == "11; 12"
     assert flatten_answer(field("remarks"), None) == ""
 
@@ -117,6 +118,7 @@ def test_export_rows():
             "puddling": "yes", "substrate": ["gravel"],
             "species": [{"taxon_id": 1, "name": "Papilio glaucus", "rank": "species", "is_lepidoptera": True, "count": 4}],
             "associated_observations": [99],
+            "individuals": 9, "set_by_annotator": ["individuals"],
         },
     }]
     notes = [{"id": 1, "observation_id": 7, "author": "u1", "created_at": "t", "body": "hm"}]
@@ -127,6 +129,7 @@ def test_export_rows():
     assert rows[0]["annotated_by"] == "Annotator One" and rows[0]["checked_by"] == "Annotator Two"
     assert rows[0]["species"] == "Papilio glaucus (4)" and rows[0]["note_count"] == 1
     assert rows[1]["in_latest_snapshot"] is False
+    assert rows[0]["set_by_annotator"] == "individuals" and rows[1]["set_by_annotator"] == ""
     assert list(species_rows(annotations))[0]["count"] == 4
     assert list(association_rows(annotations)) == [{"observation_id": 7, "associated_observation_id": 99}]
 
@@ -142,10 +145,22 @@ def test_associated_observations_in_sample_are_covered():
         "answers": {
             "associated_observations": [11, 999],
             "species": [{"taxon_id": 5, "name": "Papilio", "rank": "genus", "is_lepidoptera": True,
-                         "count": None, "from_observations": [11, 999]}],
+                         "count": None, "from_observations": [11, 999]},
+                        {"taxon_id": None, "name": "tiny fly", "rank": None, "is_lepidoptera": None,
+                         "count": 3, "free_text": True}],
         },
     }]
     rows = {r["observation_id"]: r for r in annotation_rows(FORM, observations, annotations, [], {})}
     assert rows[11]["status"] == "covered" and rows[11]["covered_by"] == "10"
     assert rows[12]["status"] == "not_started"
-    assert list(species_rows(annotations))[0]["from_observations"] == "11; 999"
+    species = list(species_rows(annotations))
+    assert species[0]["from_observations"] == "11; 999" and species[0]["free_text"] is False
+    assert (species[1]["taxon_id"], species[1]["taxon_name"], species[1]["free_text"]) == (None, "tiny fly", True)
+
+
+def test_find_user_matches_email_ignoring_case():
+    from pipeline.annotators import find_user
+
+    users = [{"id": "a", "email": "first@example.org"}, {"id": "b", "email": "Second@Example.org"}, {"id": "c"}]
+    assert find_user(users, " second@example.ORG ")["id"] == "b"
+    assert find_user(users, "nobody@example.org") is None
