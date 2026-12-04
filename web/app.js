@@ -290,7 +290,7 @@ function showNotConfigured() {
   app.replaceChildren(
     h("section", { class: "card narrow" },
       h("h1", {}, "Not set up yet"),
-      h("p", {}, "This page needs its database address and publishable key in ", h("code", {}, "web/config.js"), ". See the README for the setup steps."),
+      h("p", {}, "This page needs its database address and publishable key in ", h("code", {}, "web/config.js"), ". See docs/under-the-hood.md in the repo for the setup steps."),
       h("p", {}, h("a", { href: "?demo#/" }, "Try the demo"), ": it loads 30 recent GSMNP observations tagged with field 23279 and saves only in this browser."),
     ),
   );

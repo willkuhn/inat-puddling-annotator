@@ -11,6 +11,8 @@ every step is scripted or recorded.
   browser-only demo store with the same rules), `inat.js` (live iNat lookups), `form.json` (the form).
 - `supabase/schema.sql`: tables, triggers and access rules. Must stay safe to re-run.
 - `protocol/codebook.md`: field definitions; `config/intake.json`: place, taggers, fields, sweep.
+- Docs: `README.md` is for potential annotators (recruited from iNat); `docs/getting-started.md` walks
+  through annotating; `docs/under-the-hood.md` holds setup, pipeline and storage details.
 
 ## Decisions (2026-11-27)
 - Sample = observations the taggers hand-tagged on iNat (fields 23279, 17428, 500; comments matching
