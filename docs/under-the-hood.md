@@ -14,22 +14,35 @@ iNaturalist ──(intake, read-only)──> snapshots/<date>/ ──(upload)─
                                                                         │   ▲
                                                      annotation page ───┘   │  (GitHub Pages)
                                                                             │
-                                     exports/latest/ <──(export, twice a week)
+                                                     exports/latest/ <──(export)
+
+A GitHub Action runs intake, upload and export twice a week.
 ```
 
 1. **Intake** (`python -m pipeline.intake`) collects every GSMNP observation that one of the taggers
    marked on iNaturalist: fields 23279, 17428 and 500, plus comments containing "puddl" (for observers
    who block fields), plus any listed in `config/manual_additions.csv`. It saves a dated snapshot with
-   the exact queries and counts in `manifest.json`. Tags added by anyone else are left out. The full
-   records (`observations.jsonl`) stay on your computer; the manifest and `observations.csv` are committed.
-2. **Upload** (`python -m pipeline.upload snapshots/<id>`) loads the snapshot into the database.
-   Observations a later snapshot no longer finds are kept, marked "gone".
+   the exact queries and counts in `manifest.json`. Tags added by anyone else are left out. Observations
+   the taggers judged not puddling (every 23279 value `no` or `can't be determined`; rule `leave_out` in
+   `config/intake.json`) stay in the snapshot with a `left_out` reason. The full records
+   (`observations.jsonl`) stay on your computer; the manifest and `observations.csv` are committed.
+2. **Upload** (`python -m pipeline.upload snapshots/<id>`) loads the snapshot into the database, except
+   the left-out observations. Ones loaded earlier that a later snapshot leaves out or no longer finds are
+   kept, with any annotations, but leave the To annotate list (`in_latest` = false, a "left out" badge).
+   `--max-gone N` stops before changing anything if more than N observations would leave the list.
 3. **Annotate** on the page. One shared annotation per observation. Anyone can edit; a second person
    marks it checked; any later edit undoes the check. Notes and a full edit history are kept for each
    observation. The rules are enforced by the database, not just the page.
-4. **Export** (`python -m pipeline.export`) writes tidy CSV files for analysis. A GitHub Action runs
-   it twice a week and commits `exports/latest/` when something changed. The annotators' notes and edit
-   history aren't part of it: `--internal` writes those too, for keeping locally.
+4. **Export** (`python -m pipeline.export`) writes tidy CSV files for analysis. The annotators' notes
+   and edit history aren't part of it: `--internal` writes those too, for keeping locally.
+
+**The twice-weekly job** (`.github/workflows/export.yml`, Monday and Thursday at 09:23 UTC) runs the
+intake. If the new `observations.csv` differs from the newest committed snapshot's, it uploads the
+snapshot with `--max-gone 25` and commits its manifest and CSV; otherwise it discards it. The
+`observations.jsonl` never leaves GitHub's temporary machine. Then it exports and commits
+`exports/latest/` if anything changed. If the intake fails, the export still runs and the job is marked
+failed, so GitHub emails the repo owner. Run it any time from the Actions tab (Intake and export → Run
+workflow).
 
 The form's fields are defined in `web/form.json` and explained in the [codebook](../protocol/codebook.md).
 
@@ -71,7 +84,7 @@ The form's fields are defined in `web/form.json` and explained in the [codebook]
 2. **Settings → Pages:** set Source to "GitHub Actions". The page publishes on every push that changes
    `web/`. Its address is public, but it shows nothing without a sign-in.
 3. **Settings → Secrets and variables → Actions:** add `SUPABASE_URL` and `SUPABASE_SECRET_KEY`
-   for the export job.
+   for the twice-weekly job.
 
 ### 3. First data
 ```bash
@@ -91,7 +104,8 @@ behavior" tag comments, so a few conversational comments get in too. Check the s
 - **Annotate:** open the page, sign in with the code emailed to you, pick from the list. The
   [getting started guide](getting-started.md) walks through it.
   Keys: Ctrl+S save, Ctrl+Enter save and go to the next, `[` and `]` previous and next.
-- **After more tagging on iNat:** rerun intake and upload, and commit the snapshot.
+- **After more tagging on iNat:** the twice-weekly job picks it up. To get it in sooner, run the
+  workflow from the Actions tab, or run intake and upload yourself and commit the snapshot.
 - **The Puddling behavior project on iNat:** `python3 -m scripts.add_to_project --dry-run` counts the
   observations with the "Puddling behavior?" field that aren't in the
   [project](https://www.inaturalist.org/projects/puddling-behavior) yet. Without `--dry-run` it adds them,
@@ -120,8 +134,8 @@ python3 -m pytest -q tests
 
 Most of the project-specific settings are in a few files:
 
-- `config/intake.json`: the place, the taggers whose tags count, the observation fields, and the comment
-  sweep.
+- `config/intake.json`: the place, the taggers whose tags count, the observation fields, which tag values
+  leave an observation out, and the comment sweep.
 - `web/config.js`: your Supabase project, and the place and field for demo mode.
 - `web/form.json` and `protocol/codebook.md`: the questions and what they mean.
 - `web/app.js`: a few rules tied to this study, e.g. the Maybe prompt keys on the `23279=maybe` source

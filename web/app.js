@@ -471,7 +471,7 @@ function applyFilters() {
   const q = filters.search.trim().toLowerCase();
   const rows = queueRows.filter((r) => {
     switch (filters.status) {
-      case "not_started": if (r.status || isCovered(r)) return false; break;
+      case "not_started": if (r.status || isCovered(r) || r.in_latest === false) return false; break;
       case "covered": if (!isCovered(r)) return false; break;
       case "annotated": if (!needsCheck(r)) return false; break;
       case "to_check": if (!needsCheck(r) || r.annotated_by === me.id) return false; break;
@@ -542,7 +542,7 @@ function renderList() {
     tbody.replaceChildren(...list.map((r) =>
       h("tr", { onclick: () => { location.hash = `#/obs/${r.id}`; } },
         h("td", { class: "thumb" }, r.thumb_url ? h("img", { src: photoUrl(r.thumb_url, "square"), alt: "", loading: "lazy" }) : ""),
-        h("td", {}, h("a", { href: `#/obs/${r.id}` }, r.id), r.in_latest === false ? h("span", { class: "badge warn", title: "The latest snapshot no longer finds this observation" }, "gone") : ""),
+        h("td", {}, h("a", { href: `#/obs/${r.id}` }, r.id), r.in_latest === false ? h("span", { class: "badge warn", title: "No longer in the annotation list: tagged not puddling, the tag was removed, or the observation was deleted or made private" }, "left out") : ""),
         h("td", {}, r.taxon_name ? h("i", {}, r.taxon_name) : "—"),
         h("td", {}, fmtDate(r.observed_on)),
         h("td", {}, r.user_login || "—"),
@@ -623,7 +623,7 @@ function renderObservation() {
 
   const left = h("div", { class: "obs-left" },
     viewer,
-    current.observation.in_latest === false ? message("The latest snapshot no longer finds this observation: the tag was removed, or the observation was deleted or made private.", "warn") : null,
+    current.observation.in_latest === false ? message("This observation is no longer in the annotation list: its \u201cPuddling behavior?\u201d tag was changed to no or can\u2019t be determined, or the tag was removed, or the observation was deleted or made private.", "warn") : null,
     factsBlock(rec, current.observation),
   );
 

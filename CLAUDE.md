@@ -32,6 +32,12 @@ every step is scripted or recorded.
   list leaves them out of To check; their status stays `annotated`). Confidence, Photos showing puddling and
   Setting were dropped; old answers keep those values in the database, but they aren't shown or exported.
   Associated observations' photos still show in the viewer.
+- Left out (2026-12-06): observations whose taggers set 23279 only to no or can't be determined stay in
+  the snapshot (`left_out` column) but not in the annotation list. Rule `leave_out` in `config/intake.json`;
+  upload doesn't load them, and ones loaded earlier get `in_latest` = false (out of To annotate, "left out"
+  badge). No schema change: `in_latest` now means "in the latest snapshot's annotation list".
+- Scheduled intake (2026-12-06): `.github/workflows/export.yml` runs intake, upload and export twice a week.
+  It loads and commits a snapshot only when `observations.csv` changed, and uploads with `--max-gone 25`.
 - Sign-in (2026-11-28): email plus a one-time code (Supabase OTP). The email carries only the code, no
   link (2026-11-29): an annotator's university mail scanner opened the link before delivery, which used up
   the code.

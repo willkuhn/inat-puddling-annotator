@@ -5,7 +5,8 @@ import json
 from pathlib import Path
 
 from pipeline.export import annotation_rows, association_rows, export, flatten_answer, species_rows
-from pipeline.snapshot import Sample, comment_tags, csv_row, field_tags, read_snapshot, trim, write_snapshot
+from pipeline.snapshot import Sample, comment_tags, csv_row, field_tags, left_out, read_snapshot, trim, write_snapshot
+from pipeline.upload import TooManyGone, upload
 
 FORM = json.loads((Path(__file__).resolve().parent.parent / "web" / "form.json").read_text())
 TAGGERS = {101: "tagger_a", 102: "tagger_b"}
@@ -197,3 +198,75 @@ def test_export_leaves_notes_and_history_out_unless_internal(tmp_path):
         "annotations.csv", "associations.csv", "manifest.json", "species.csv"]
     export(db, tmp_path / "internal", FORM, internal=True)
     assert {"notes.csv", "history.jsonl"} <= {p.name for p in (tmp_path / "internal").iterdir()}
+
+
+LEAVE_OUT = {"field": 23279, "values": ["no", "can't be determined"]}
+
+
+def test_left_out_when_every_tagger_value_is_not_puddling():
+    tags = lambda *values: [{"source": "field", "field_id": 23279, "value": v, "by": "tagger_a"} for v in values]
+    other = [{"source": "field", "field_id": 17428, "value": "Yes", "by": "tagger_b"}]
+    assert left_out(tags("no"), LEAVE_OUT) == "23279=no"
+    assert left_out(tags("can't be determined") + other, LEAVE_OUT) == "23279=can't be determined"
+    assert left_out(tags("no", "yes"), LEAVE_OUT) is None  # one tagger still says yes
+    assert left_out(other, LEAVE_OUT) is None  # no 23279 tag at all
+    assert left_out(tags("no"), None) is None  # no rule configured
+
+    s = Sample(leave_out=LEAVE_OUT)
+    for oid, value in [(1, "yes"), (2, "no")]:
+        o = obs(oid, ofvs=[ofv(23279, value, 101)])
+        s.add(o, field_tags(o, 23279, TAGGERS))
+    assert [(r["id"], r["left_out"]) for r in s.rows()] == [(1, None), (2, "23279=no")]
+    assert s.count_left_out() == 1
+    assert csv_row(next(r for r in s.rows() if r["id"] == 2), [23279])["left_out"] == "23279=no"
+
+
+class RecordingDB(FakeDB):
+    """FakeDB that also records writes."""
+
+    def __init__(self, tables):
+        super().__init__(tables)
+        self.writes = []
+
+    def upsert(self, table, rows, on_conflict):
+        self.writes.append(("upsert", table, rows))
+
+    def update(self, table, values, **filters):
+        self.writes.append(("update", table, values, filters))
+
+
+def snapshot_rows(*specs):
+    """Snapshot rows from (id, left_out) pairs."""
+    return [{**trim(obs(oid)), "sources": ["23279=no" if why else "23279=yes"], "tags": [], "left_out": why}
+            for oid, why in specs]
+
+
+def test_upload_leaves_tagged_no_out():
+    db = RecordingDB({
+        "snapshots": [{"id": "A"}],
+        "observations": [{"id": 1, "first_snapshot": "A", "in_latest": True},
+                         {"id": 2, "first_snapshot": "A", "in_latest": True},
+                         {"id": 3, "first_snapshot": "A", "in_latest": True}],
+    })
+    rows = snapshot_rows((1, None), (2, "23279=no"), (4, None), (5, "23279=no"))
+    counts = upload(db, {"snapshot_id": "B", "retrieved_at": "t"}, rows)
+    assert counts == {"added": 1, "refreshed": 1, "left_out_not_loaded": 1, "left_out_already_loaded": 1,
+                      "not_found": 1, "leaving_list": 2}
+    loaded = {r["id"]: r for r in db.writes[1][2]}
+    assert sorted(loaded) == [1, 2, 4]  # 5 was never loaded, so it isn't now
+    assert loaded[2]["in_latest"] is False and loaded[2]["sources"] == ["23279=no"]
+    assert (loaded[1]["first_snapshot"], loaded[4]["first_snapshot"]) == ("A", "B")
+    assert db.writes[2] == ("update", "observations", {"in_latest": False}, {"id": "in.(3)"})
+
+
+def test_upload_changes_nothing_past_max_gone():
+    db = RecordingDB({"observations": [{"id": i, "first_snapshot": "A", "in_latest": True} for i in range(1, 6)]})
+    try:
+        upload(db, {"snapshot_id": "B", "retrieved_at": "t"}, snapshot_rows((1, None), (2, "23279=no")), max_gone=3)
+    except TooManyGone as err:
+        assert "4 observations would leave" in str(err)
+    else:
+        raise AssertionError("expected TooManyGone")
+    assert db.writes == []
+    upload(db, {"snapshot_id": "B", "retrieved_at": "t"}, snapshot_rows((1, None), (2, "23279=no")), max_gone=4)
+    assert db.writes

@@ -5,18 +5,26 @@ definition below changes, raise the version in `web/form.json` and add a line to
 
 ## What is in the sample
 
-An observation enters the sample when one of the project's taggers (listed in `intake/config.json`) has
+An observation enters the sample when one of the project's taggers (listed in `config/intake.json`) has
 marked it on iNaturalist in one of these ways:
 
 | Source label | Meaning |
 |---|---|
-| `23279=yes`, `23279=maybe`, `23279=no` | Field 23279 "Puddling behavior?" |
+| `23279=yes`, `23279=maybe` | Field 23279 "Puddling behavior?" |
 | `17428=<value>` | Field 17428 "Lepidopterans aggregating/Roosting/mud puddling" |
 | `500=<value>` | Field 500 "Butterfly Puddling Substrate" (free text) |
 | `comment` | A tagger's comment containing "puddl", used where the observer blocks fields |
-| `manual` | Listed in `intake/manual_additions.csv`, with a reason |
+| `manual` | Listed in `config/manual_additions.csv`, with a reason |
 
-Tags added by anyone else are left out. Each intake run is saved as a dated snapshot (see `snapshots/`).
+Tags added by anyone else are left out. So are observations the taggers judged not puddling: when every
+value a tagger gave field 23279 is `no` or `can't be determined`, the observation is left out of the
+annotation list, whatever its other tags. It stays in the snapshot, with `left_out` giving the reason
+(rule `leave_out` in `config/intake.json`).
+
+The intake runs twice a week, and by hand when needed. Each run that finds a change is saved as a dated
+snapshot (see `snapshots/`). An observation that later leaves the sample (its 23279 tag changed to `no`
+or `can't be determined`, its tag removed, or the observation deleted or made private) keeps any
+annotation it has but is no longer listed To annotate; exports mark it `in_latest_snapshot` = false.
 
 ## Workflow rules
 
@@ -187,3 +195,6 @@ comments are shown beside the photos).
   `rock`).
   - 2026-11-29, still 0.6 (no definition changed): new annotations start with the observation's own taxon
     in Puddling species, count blank, like an associated observation's taxon.
+  - 2026-12-06, still 0.6 (no definition changed): observations tagged `23279=no` or `can't be determined`
+    are left out of the annotation list (they used to be listed). One such observation had been loaded,
+    with no annotation.

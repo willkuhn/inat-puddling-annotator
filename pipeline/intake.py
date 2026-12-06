@@ -6,6 +6,8 @@
 Reads only public data with unauthenticated GETs, about one request per second. Writes
 snapshots/<snapshot id>/ with observations.jsonl, observations.csv and manifest.json. Commit the CSV and
 manifest; observations.jsonl (full records, with observers' descriptions and comments) is git-ignored.
+Observations matching config "leave_out" (tagged not puddling) stay in the snapshot, marked left_out,
+and the upload leaves them out of the annotation list. Prints the snapshot directory on stdout.
 """
 
 import argparse
@@ -71,7 +73,7 @@ def main(argv=None):
     log(f"Taggers: {', '.join(f'{v} ({k})' for k, v in tagger_ids.items())}")
 
     pattern = (config.get("comment_sweep") or {}).get("pattern")
-    sample = Sample()
+    sample = Sample(leave_out=config.get("leave_out"))
     fields_report = []
     for field_id in config["fields"]:
         field = client.observation_field(field_id)
@@ -149,11 +151,18 @@ def main(argv=None):
         "fields": fields_report,
         "comment_sweep": sweep_report,
         "manual_additions": manual_report,
-        "counts": {"observations": len(sample), "by_source": sample.counts_by_source()},
+        "counts": {
+            "observations": len(sample),
+            "left_out": sample.count_left_out(),
+            "by_source": sample.counts_by_source(),
+        },
         "api_requests": client.requests,
     }
     write_snapshot(out_dir, sample, manifest, config["fields"])
-    log(f"Wrote {len(sample)} observations to {out_dir.relative_to(ROOT)}")
+    log(
+        f"Wrote {len(sample)} observations to {out_dir.relative_to(ROOT)}, "
+        f"{sample.count_left_out()} of them left out of the annotation list"
+    )
     print(out_dir)
 
 

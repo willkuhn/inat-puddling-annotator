@@ -211,9 +211,12 @@ export class DemoStore {
         const sources = [
           ...new Set(record.ofvs.filter((v) => fieldIds.includes(v.field_id)).map((v) => `${v.field_id}=${v.value}`)),
         ].sort();
+        // Like the real intake: tagged not puddling stays out of the annotation list.
+        const verdicts = record.ofvs.filter((v) => v.field_id === 23279).map((v) => String(v.value).toLowerCase());
+        const leftOut = verdicts.length > 0 && verdicts.every((v) => ["no", "can't be determined"].includes(v));
         return {
           id: record.id, sources, record, observed_on: record.observed_on,
-          taxon_name: record.taxon?.name, user_login: record.user.login, in_latest: true,
+          taxon_name: record.taxon?.name, user_login: record.user.login, in_latest: !leftOut,
         };
       });
       this.persist();

@@ -3,6 +3,7 @@
   "place_name": "Great Smoky Mountains National Park",
   "taggers": ["willkuhn", "lrussoutk"],
   "fields": [23279, 17428, 500],
+  "leave_out": {"field": 23279, "values": ["no", "can't be determined"]},
   "comment_sweep": {
     "taxon_id": 47158,
     "taxon_name": "Insecta",

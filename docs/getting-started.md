@@ -168,6 +168,11 @@ You can't check your own annotations, and Maybes don't need checking.
 stopped and the page tells you. Click **Load the saved version** to see their answers, then redo your
 changes if they still apply.
 
+**New observations.** The list is refreshed from iNaturalist twice a week (Monday and Thursday mornings),
+so observations we've newly tagged show up then. Ones we tagged as not puddling stay off the list. If an
+observation's tag changes to no, or the observation is deleted or made private, it leaves To annotate and
+shows a "left out" badge under **All**.
+
 **Form versions.** The header shows the form version (e.g., "Form v0.6"). When we change a question, the
 version goes up, and annotations saved with an older form say so next to their status. The
 [codebook's change log](../protocol/codebook.md#change-log) lists what changed.

@@ -3,7 +3,8 @@
 Ever come across a swarm of swallowtails on a muddy road, or a bee lapping sweat off your arm? That's
 puddling–insects taking up salts and minerals from wet ground, dung, sweat and the like. It's one of the
 easiest insect behaviors to photograph, and iNaturalist users have photographed a lot of it in Great
-Smoky Mountains National Park: 2,146 observations from 1,104 observers so far, going back to 2003.
+Smoky Mountains National Park: over 4,600 observations from more than 1,900 observers so far, going back
+to 1971.
 
 We're turning those observations into a dataset of what puddles in the Smokies, in what numbers, and on
 what. To do that, every observation needs a person to look at the photos and record the same few
@@ -40,8 +41,10 @@ wonder.
 
 Each one was tagged on iNaturalist by one of us: with the "Puddling behavior?" observation field, two
 older puddling fields, or a comment saying "puddling behavior" where the observer doesn't allow fields.
-You can browse many of them in the [Puddling behavior](https://www.inaturalist.org/projects/puddling-behavior)
-project on iNaturalist. The photos stay on iNaturalist and belong to the people who took them.
+Ones we tagged as not puddling (or couldn't tell) are left out. The list is refreshed from iNaturalist
+twice a week, so it grows as we keep tagging. You can browse many of them in the
+[Puddling behavior](https://www.inaturalist.org/projects/puddling-behavior) project on iNaturalist. The
+photos stay on iNaturalist and belong to the people who took them.
 
 ## What happens to the annotations
 

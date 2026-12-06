@@ -48,6 +48,22 @@ def comment_tags(obs, tagger_ids, pattern):
     return tags
 
 
+def left_out(tags, rule):
+    """Why an observation stays out of the annotation list, or None.
+
+    rule is config/intake.json's "leave_out", e.g. {"field": 23279, "values": ["no", "can't be determined"]}.
+    An observation is left out when every value the taggers gave that field is one of those values,
+    whatever its other tags. It stays in the snapshot either way.
+    """
+    if not rule:
+        return None
+    values = {t["value"] for t in tags if t["source"] == "field" and t["field_id"] == rule["field"]}
+    leave = {v.casefold() for v in rule["values"]}
+    if values and all((v or "").casefold() in leave for v in values):
+        return ";".join(sorted(f"{rule['field']}={v}" for v in values))
+    return None
+
+
 def tag_key(tag):
     if tag["source"] == "comment":
         return ("comment", tag.get("comment_id"))
@@ -132,9 +148,10 @@ def trim(obs):
 class Sample:
     """Observations collected so far, with every tag that put each one in the sample."""
 
-    def __init__(self):
+    def __init__(self, leave_out=None):
         self.records = {}
         self.tags = {}
+        self.leave_out = leave_out
 
     def add(self, obs, tags):
         if not tags:
@@ -160,7 +177,11 @@ class Sample:
                 **self.records[oid],
                 "tags": tags,
                 "sources": sorted({source_label(t) for t in tags}),
+                "left_out": left_out(tags, self.leave_out),
             }
+
+    def count_left_out(self):
+        return sum(1 for row in self.rows() if row["left_out"])
 
     def counts_by_source(self):
         counts = {}
@@ -173,7 +194,7 @@ class Sample:
 CSV_COLUMNS = [
     "id", "uri", "observed_on", "time_observed_at", "user_login", "taxon_id", "taxon_name",
     "taxon_rank", "common_name", "quality_grade", "latitude", "longitude", "positional_accuracy",
-    "obscured", "place_guess", "n_photos", "photo_licenses", "sources",
+    "obscured", "place_guess", "n_photos", "photo_licenses", "sources", "left_out",
 ]
 
 
@@ -198,6 +219,7 @@ def csv_row(row, field_ids):
         "n_photos": len(row["photos"]),
         "photo_licenses": ";".join(p["license_code"] or "all-rights-reserved" for p in row["photos"]),
         "sources": ";".join(row["sources"]),
+        "left_out": row.get("left_out") or "",
     }
     for fid in field_ids:
         values = [o["value"] for o in row["ofvs"] if o["field_id"] == fid and o["value"] is not None]

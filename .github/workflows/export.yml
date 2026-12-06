@@ -1,7 +1,14 @@
-name: Export annotations
+name: Intake and export
 
-# Twice a week: saves the annotations to exports/latest/ and commits them if anything changed.
-# Notes and edit history are left out (they need --internal and stay local), since the repo is public.
+# Twice a week:
+# 1. Intake: collects the tagged observations from iNaturalist (read-only, about 11 minutes). If the
+#    observation table changed since the newest committed snapshot, loads the new snapshot into the
+#    database and commits its manifest.json and observations.csv. Its observations.jsonl (observers'
+#    descriptions and comments) never leaves the runner. The upload stops, changing nothing, if more
+#    than 25 observations would leave the annotation list.
+# 2. Export: saves the annotations to exports/latest/ and commits them if anything changed. Notes and
+#    edit history are left out (they need --internal and stay local), since the repo is public.
+# If the intake fails, the export still runs, and the job is then marked failed so GitHub sends an email.
 # The runs also count as database activity, which keeps a free Supabase project from pausing.
 on:
   schedule:
@@ -18,6 +25,7 @@ concurrency:
 jobs:
   export:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
@@ -25,19 +33,50 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Intake
+        id: intake
+        continue-on-error: true
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: |
+          previous=$(ls -d snapshots/*/ | sort | tail -n 1)
+          new=$(python -m pipeline.intake)
+          if cmp -s "${previous}observations.csv" "$new/observations.csv"; then
+            echo "No change since ${previous%/}; nothing to load or commit."
+            rm -rf "$new"
+            exit 0
+          fi
+          python -m pipeline.upload "$new" --max-gone 25
+          git add "$new/manifest.json" "$new/observations.csv"
+          echo "snapshot=$(basename "$new")" >> "$GITHUB_OUTPUT"
       - name: Export
+        id: export
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
         run: python -m pipeline.export --out exports/latest
-      - name: Commit if changed
+      # Runs even if the export failed, so a snapshot already loaded into the database gets committed.
+      - name: Commit and push
+        if: ${{ !cancelled() }}
+        env:
+          SNAPSHOT: ${{ steps.intake.outputs.snapshot }}
+          EXPORTED: ${{ steps.export.outcome == 'success' }}
         run: |
-          git add exports/latest
-          if git diff --cached --quiet; then
-            echo "No changes since the last export."
-            exit 0
-          fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "Export annotations $(date -u +%Y-%m-%d)"
+          if [ -n "$SNAPSHOT" ]; then
+            git commit -m "Snapshot $SNAPSHOT"
+          fi
+          if [ "$EXPORTED" = "true" ]; then
+            git add exports/latest
+            if ! git diff --cached --quiet; then
+              git commit -m "Export annotations $(date -u +%Y-%m-%d)"
+            fi
+          fi
           git push
+      - name: Report a failed intake
+        if: steps.intake.outcome == 'failure'
+        run: |
+          echo "::error::The intake failed (see its step above). The export still ran."
+          exit 1

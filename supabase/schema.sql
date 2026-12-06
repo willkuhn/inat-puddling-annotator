@@ -36,7 +36,7 @@ create table if not exists public.observations (
   user_login     text,
   first_snapshot text not null references public.snapshots (id),
   last_snapshot  text not null references public.snapshots (id),
-  in_latest      boolean not null default true  -- false if the latest snapshot no longer finds it
+  in_latest      boolean not null default true  -- false if the latest snapshot no longer finds it or leaves it out
 );
 
 -- Annotations -----------------------------------------------------------------------------------
