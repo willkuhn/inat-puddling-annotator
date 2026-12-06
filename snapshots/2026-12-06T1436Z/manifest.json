@@ -1,0 +1,118 @@
+{
+  "snapshot_id": "2026-12-06T1436Z",
+  "retrieved_at": "2026-12-06T14:36:31+00:00",
+  "finished_at": "2026-12-06T14:45:14+00:00",
+  "script": {
+    "name": "pipeline.intake",
+    "commit": "bc514c30a86eb206924aac9488a33c6077146a5d",
+    "uncommitted_changes": false
+  },
+  "config": {
+    "place_id": 72645,
+    "place_name": "Great Smoky Mountains National Park",
+    "taggers": [
+      "willkuhn",
+      "lrussoutk"
+    ],
+    "fields": [
+      23279,
+      17428,
+      500
+    ],
+    "leave_out": {
+      "field": 23279,
+      "values": [
+        "no",
+        "can't be determined"
+      ]
+    },
+    "comment_sweep": {
+      "taxon_id": 47158,
+      "taxon_name": "Insecta",
+      "pattern": "puddl"
+    },
+    "manual_additions": "config/manual_additions.csv",
+    "user_agent": "puddling-annotation-intake/0.1"
+  },
+  "taggers": [
+    {
+      "login": "willkuhn",
+      "user_id": 53153
+    },
+    {
+      "login": "lrussoutk",
+      "user_id": 1858505
+    }
+  ],
+  "fields": [
+    {
+      "id": 23279,
+      "name": "Puddling behavior?",
+      "datatype": "text",
+      "allowed_values": "yes|no|maybe|can't be determined",
+      "query": "https://api.inaturalist.org/v1/observations?place_id=72645&field%3APuddling+behavior%3F=",
+      "results_total": 4543,
+      "tagged_by_taggers": 4542
+    },
+    {
+      "id": 17428,
+      "name": "Lepidopterans aggregating/Roosting/mud puddling",
+      "datatype": "text",
+      "allowed_values": "Yes|No|Maybe",
+      "query": "https://api.inaturalist.org/v1/observations?place_id=72645&field%3ALepidopterans+aggregating%2FRoosting%2Fmud+puddling=",
+      "results_total": 605,
+      "tagged_by_taggers": 603
+    },
+    {
+      "id": 500,
+      "name": "Butterfly Puddling Substrate",
+      "datatype": "text",
+      "allowed_values": "",
+      "query": "https://api.inaturalist.org/v1/observations?place_id=72645&field%3AButterfly+Puddling+Substrate=",
+      "results_total": 27,
+      "tagged_by_taggers": 26
+    }
+  ],
+  "comment_sweep": {
+    "taxon_id": 47158,
+    "taxon_name": "Insecta",
+    "pattern": "puddl",
+    "query": "https://api.inaturalist.org/v2/observations?place_id=72645&taxon_id=47158&fields=%28id%3A%21t%2Ccomments%3A%28id%3A%21t%2Cbody%3A%21t%2Chidden%3A%21t%2Ccreated_at%3A%21t%2Cuser%3A%28id%3A%21t%2Clogin%3A%21t%29%29%29",
+    "results_total": 60734,
+    "scanned": 60734,
+    "matched": 95,
+    "matched_but_not_refetched": []
+  },
+  "manual_additions": {
+    "listed": 0,
+    "not_found": []
+  },
+  "counts": {
+    "observations": 4757,
+    "left_out": 76,
+    "by_source": {
+      "17428=Maybe": 230,
+      "17428=No": 2,
+      "17428=Yes": 371,
+      "23279=can't be determined": 12,
+      "23279=maybe": 1057,
+      "23279=no": 64,
+      "23279=yes": 3409,
+      "500=Gravel": 6,
+      "500=Horse dung": 1,
+      "500=Remnants of dung(?) on soil": 1,
+      "500=Sandy soil": 2,
+      "500=Soil": 2,
+      "500=gravel": 4,
+      "500=gravel and soil": 2,
+      "500=leaf litter": 1,
+      "500=mossy stone": 1,
+      "500=old Polistes nest": 1,
+      "500=soil": 1,
+      "500=soil and gravel": 2,
+      "500=wet soil": 2,
+      "comment": 95
+    }
+  },
+  "api_requests": 338
+}
