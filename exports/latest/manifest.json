@@ -1,5 +1,5 @@
 {
-  "data_as_of": "2026-12-06T01:14:18.039207+00:00",
+  "data_as_of": "2026-12-07T01:56:06.268901+00:00",
   "form_version_current": "0.6",
   "form_versions_used": [
     "0.3",
@@ -23,17 +23,21 @@
     {
       "id": "2026-12-06T1436Z",
       "retrieved_at": "2026-12-06T14:36:31+00:00"
+    },
+    {
+      "id": "2026-12-07T2303Z",
+      "retrieved_at": "2026-12-07T23:03:04+00:00"
     }
   ],
   "counts": {
-    "observations": 4682,
-    "observations_in_latest_snapshot": 4681,
-    "not_started": 4591,
-    "covered": 10,
-    "annotated": 79,
+    "observations": 4887,
+    "observations_in_latest_snapshot": 4886,
+    "not_started": 4782,
+    "covered": 11,
+    "annotated": 92,
     "checked": 2,
     "needs_discussion": 3,
-    "history_events": 91,
+    "history_events": 104,
     "notes": 1
   },
   "annotators": [
