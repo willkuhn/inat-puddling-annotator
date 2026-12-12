@@ -35,12 +35,16 @@
     {
       "id": "2026-12-11T0245Z",
       "retrieved_at": "2026-12-11T02:45:55+00:00"
+    },
+    {
+      "id": "2026-12-12T1218Z",
+      "retrieved_at": "2026-12-12T12:18:05+00:00"
     }
   ],
   "counts": {
-    "observations": 5054,
-    "observations_in_latest_snapshot": 5053,
-    "not_started": 4876,
+    "observations": 5089,
+    "observations_in_latest_snapshot": 5088,
+    "not_started": 4911,
     "covered": 13,
     "annotated": 163,
     "checked": 2,
