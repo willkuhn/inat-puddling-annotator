@@ -227,6 +227,111 @@ observation_id,taxon_id,taxon_name,taxon_rank,common_name,is_lepidoptera,count,f
 22968975,472095,Ceriana abbreviata,species,Northern Wasp Fly,False,1,False,
 23007269,81559,Epargyreus clarus,species,Silver-spotted Skipper,True,1,False,
 23007380,51110,Xylocopa virginica,species,Eastern Carpenter Bee,False,2,False,
+23026700,82788,Pseudothyris sepulchralis,species,Mournful Thyris Moth,True,1,False,
+23046576,60551,Papilio glaucus,species,Eastern Tiger Swallowtail,True,10,False,
+23046576,49972,Battus philenor,species,Pipevine Swallowtail,True,1,False,
+23046585,49972,Battus philenor,species,Pipevine Swallowtail,True,6,False,
+23046585,47219,Apis mellifera,species,Western Honey Bee,False,12,False,
+23046585,203037,Augochlorini,tribe,Augochlorine Sweat Bees,False,5,False,
+23046585,47652,Erynnis,genus,Duskywings,True,3,False,
+23046585,,"Mystery fly, top center of #4",,,False,1,True,
+23084490,49972,Battus philenor,species,Pipevine Swallowtail,True,1,False,
+23084906,60551,Papilio glaucus,species,Eastern Tiger Swallowtail,True,7,False,
+23089105,143183,Iridopsis,genus,,True,1,False,
+23090678,60551,Papilio glaucus,species,Eastern Tiger Swallowtail,True,8,False,
+23090678,49972,Battus philenor,species,Pipevine Swallowtail,True,1,False,23090663
+23528233,49972,Battus philenor,species,Pipevine Swallowtail,True,1,False,
+23528271,47652,Erynnis,genus,Duskywings,True,3,False,
+23528271,178873,Thyris,genus,,True,1,False,
+23528730,81559,Epargyreus clarus,species,Silver-spotted Skipper,True,1,False,
+23529042,60551,Papilio glaucus,species,Eastern Tiger Swallowtail,True,2,False,
+23529042,49972,Battus philenor,species,Pipevine Swallowtail,True,5,False,
+23535863,81559,Epargyreus clarus,species,Silver-spotted Skipper,True,1,False,
+23535863,47219,Apis mellifera,species,Western Honey Bee,False,1,False,23536368
+23535863,49972,Battus philenor,species,Pipevine Swallowtail,True,1,False,23536173
+23564414,62978,Chlosyne nycteis,species,Silvery Checkerspot,True,1,False,
+23641095,58475,Erynnis juvenalis,species,Juvenal's Duskywing,True,3,False,
+23641095,82788,Pseudothyris sepulchralis,species,Mournful Thyris Moth,True,1,False,24012369
+23641095,58473,Erynnis icelus,species,Dreamy Duskywing,True,1,False,24011639
+23747903,47652,Erynnis,genus,Duskywings,True,21,False,
+23747903,52485,Celastrina,genus,Holarctic Azures,True,2,False,23748663
+23747903,49530,Geometridae,family,Geometer Moths,True,1,False,23748091
+23748358,83086,Eurytides marcellus,species,Zebra Swallowtail,True,1,False,
+23801761,60551,Papilio glaucus,species,Eastern Tiger Swallowtail,True,32,False,
+23801761,49972,Battus philenor,species,Pipevine Swallowtail,True,2,False,
+23809961,47652,Erynnis,genus,Duskywings,True,2,False,
+23809961,49972,Battus philenor,species,Pipevine Swallowtail,True,5,False,23810681
+23809961,60551,Papilio glaucus,species,Eastern Tiger Swallowtail,True,3,False,23810720
+23981145,126153,Amphion floridensis,species,Nessus Sphinx,True,1,False,
+24006443,52943,Trichodezia albovittata,species,White-striped Black,True,4,False,
+24006443,47219,Apis mellifera,species,Western Honey Bee,False,1,False,167303240
+24047463,51110,Xylocopa virginica,species,Eastern Carpenter Bee,False,1,False,
+24047725,60551,Papilio glaucus,species,Eastern Tiger Swallowtail,True,1,False,
+24047725,49972,Battus philenor,species,Pipevine Swallowtail,True,1,False,24047859
+24346219,52925,Phyciodes tharos,species,Pearl Crescent,True,2,False,
+24346219,47652,Erynnis,genus,Duskywings,True,1,False,
+24434174,57677,Halictus,genus,Furrow Bees,False,1,False,
+24552662,60607,Limenitis arthemis,species,Red-spotted Admiral,True,2,False,
+24635742,49972,Battus philenor,species,Pipevine Swallowtail,True,5,False,
+24635742,47652,Erynnis,genus,Duskywings,True,1,False,
+24678067,60551,Papilio glaucus,species,Eastern Tiger Swallowtail,True,3,False,24685853
+24678067,51110,Xylocopa virginica,species,Eastern Carpenter Bee,False,1,False,24692648
+24678067,49972,Battus philenor,species,Pipevine Swallowtail,True,2,False,24687158; 24686978
+24678067,58525,Papilio troilus,species,Spicebush Swallowtail,True,1,False,24686106
+24678067,52925,Phyciodes tharos,species,Pearl Crescent,True,1,False,24688465
+24678067,58475,Erynnis juvenalis,species,Juvenal's Duskywing,True,1,False,24691524
+24693950,49972,Battus philenor,species,Pipevine Swallowtail,True,1,False,
+24693984,49972,Battus philenor,species,Pipevine Swallowtail,True,1,False,
+24698272,51110,Xylocopa virginica,species,Eastern Carpenter Bee,False,2,False,
+24698272,52784,Megachile,genus,"Leafcutter, Mortar, and Resin Bees",False,1,False,
+24740756,58585,Limenitis arthemis astyanax,subspecies,Red-spotted Purple,True,1,False,
+24750610,60607,Limenitis arthemis,species,Red-spotted Admiral,True,3,False,
+24761508,51110,Xylocopa virginica,species,Eastern Carpenter Bee,False,1,False,
+24791614,60551,Papilio glaucus,species,Eastern Tiger Swallowtail,True,40,False,
+24791614,49972,Battus philenor,species,Pipevine Swallowtail,True,15,False,24803379
+24791614,58525,Papilio troilus,species,Spicebush Swallowtail,True,9,False,24815932
+24803583,60551,Papilio glaucus,species,Eastern Tiger Swallowtail,True,2,False,
+24803583,49972,Battus philenor,species,Pipevine Swallowtail,True,4,False,24803547
+24836457,49972,Battus philenor,species,Pipevine Swallowtail,True,13,False,24837148
+24836457,60551,Papilio glaucus,species,Eastern Tiger Swallowtail,True,5,False,24837184
+24868994,49972,Battus philenor,species,Pipevine Swallowtail,True,2,False,
+25017674,49972,Battus philenor,species,Pipevine Swallowtail,True,5,False,
+25279737,60551,Papilio glaucus,species,Eastern Tiger Swallowtail,True,1,False,
+25282087,49972,Battus philenor,species,Pipevine Swallowtail,True,1,False,
+25282163,60551,Papilio glaucus,species,Eastern Tiger Swallowtail,True,3,False,
+25282163,49972,Battus philenor,species,Pipevine Swallowtail,True,1,False,
+25284385,49972,Battus philenor,species,Pipevine Swallowtail,True,4,False,
+25284385,58475,Erynnis juvenalis,species,Juvenal's Duskywing,True,1,False,25284402
+25299879,60551,Papilio glaucus,species,Eastern Tiger Swallowtail,True,5,False,
+25299879,47219,Apis mellifera,species,Western Honey Bee,False,1,False,
+25300082,1456562,Argynnis cybele,species,Great Spangled Fritillary,True,4,False,
+25300082,52775,Bombus,genus,Bumble Bees,False,1,False,
+25300082,52784,Megachile,genus,"Leafcutter, Mortar, and Resin Bees",False,1,False,
+25300132,49972,Battus philenor,species,Pipevine Swallowtail,True,2,False,
+25300145,60551,Papilio glaucus,species,Eastern Tiger Swallowtail,True,1,False,27324244
+25351234,52943,Trichodezia albovittata,species,White-striped Black,True,3,False,
+25414329,83086,Eurytides marcellus,species,Zebra Swallowtail,True,1,False,
+25416602,83086,Eurytides marcellus,species,Zebra Swallowtail,True,1,False,
+25416602,58585,Limenitis arthemis astyanax,subspecies,Red-spotted Purple,True,3,False,25416656
+25416602,47653,Hesperiidae,family,Skippers,True,2,False,
+25416602,630955,Anthophila,epifamily,Bees,False,1,False,
+25416602,48091,Brachycera,suborder,Brachyceran Flies,False,1,False,
+25506617,60551,Papilio glaucus,species,Eastern Tiger Swallowtail,True,1,False,
+25506617,52485,Celastrina,genus,Holarctic Azures,True,1,False,25506665
+25563947,81559,Epargyreus clarus,species,Silver-spotted Skipper,True,1,False,
+25592560,205233,Iridopsis larvaria,species,Bent-line Gray,True,,False,
+25705632,49972,Battus philenor,species,Pipevine Swallowtail,True,1,False,
+25835259,49972,Battus philenor,species,Pipevine Swallowtail,True,14,False,
+25897439,1613196,Papilio glaucus,complex,Eastern Tiger Swallowtail Complex,True,27,False,
+25897439,49972,Battus philenor,species,Pipevine Swallowtail,True,1,False,
+25938552,58585,Limenitis arthemis astyanax,subspecies,Red-spotted Purple,True,1,False,
+25938636,49972,Battus philenor,species,Pipevine Swallowtail,True,2,False,
+25998780,81559,Epargyreus clarus,species,Silver-spotted Skipper,True,1,False,
+25998780,58585,Limenitis arthemis astyanax,subspecies,Red-spotted Purple,True,1,False,25998799
+25998780,47652,Erynnis,genus,Duskywings,True,1,False,25998905
+25998780,49972,Battus philenor,species,Pipevine Swallowtail,True,1,False,25997888
+26037886,118789,Desmia,genus,,True,1,False,
+26075420,82792,Celastrina neglecta,species,Summer Azure,True,1,False,
 152637279,58475,Erynnis juvenalis,species,Juvenal's Duskywing,True,2,False,
 152789857,58475,Erynnis juvenalis,species,Juvenal's Duskywing,True,1,False,
 152868135,58556,Celastrina ladon,species,Spring Azure,True,1,False,
